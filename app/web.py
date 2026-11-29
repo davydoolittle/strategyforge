@@ -31,6 +31,10 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
   POST /api/watchlist {"ticker","notes"}   add a user row (token; the ticker must be
                                       an equity instrument)
   DELETE /api/watchlist/<ticker>      mark the user's row removed (kept as history)
+  /api/journal                        the trade journal with measures and status history
+  POST /api/journal {"ticker","window","entry_price","entry_date","size","notes"}
+                                      mark a trade (entry price defaults to the last close)
+  POST /api/journal/<id>/close {"exit_price","exit_date"}   close it
                                       Both write through connect_watchlist(): an
                                       authorizer-fenced connection that can only
                                       insert into and update `watchlist`.
@@ -90,19 +94,20 @@ class HttpError(Exception):
         self.status = status
 
 
-WRITE_TABLE = "watchlist"
-READ_TABLES = {"watchlist", "instruments", "tradable_assets", "sqlite_master"}
+WRITE_TABLES = {"watchlist", "trades_journal"}
+READ_TABLES = {"watchlist", "trades_journal", "instruments", "tradable_assets", "sqlite_master"}
 MAX_BODY = 4096
 
 
 def _watchlist_only(action, arg1, arg2, dbname, source):
-    """sqlite3 authorizer for the one writable connection: read watchlist and
-    instruments, insert into and update watchlist, nothing else (no DELETE:
-    rows are never deleted; no CREATE, DROP, ALTER, PRAGMA or ATTACH)."""
+    """sqlite3 authorizer for the one writable connection: read the watchlist,
+    the journal, instruments and the tradable list; insert into and update
+    watchlist and trades_journal; nothing else (no DELETE: rows are never
+    deleted; no CREATE, DROP, ALTER, PRAGMA or ATTACH)."""
     if action == sqlite3.SQLITE_READ:
         return sqlite3.SQLITE_OK if arg1 in READ_TABLES else sqlite3.SQLITE_DENY
     if action in (sqlite3.SQLITE_INSERT, sqlite3.SQLITE_UPDATE):
-        return sqlite3.SQLITE_OK if arg1 == WRITE_TABLE else sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK if arg1 in WRITE_TABLES else sqlite3.SQLITE_DENY
     if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_TRANSACTION, sqlite3.SQLITE_FUNCTION):
         return sqlite3.SQLITE_OK
     return sqlite3.SQLITE_DENY
@@ -173,6 +178,22 @@ def tracker_panel(conn):
                             "pending": None if _changes(conn, t)["price"] is not None else
                             "just added: prices and financials arrive within the hour"})
     return out
+
+
+def journal_panel(conn):
+    import journal as JN
+    return {"trades": JN.panel(conn)}
+
+
+def last_close(db_path, ticker):
+    """The latest close, read on a mode=ro connection (the fenced one cannot read candles)."""
+    c = connect(db_path)
+    try:
+        r = c.execute("SELECT close FROM candles WHERE pair=? AND session='us_equity' ORDER BY ts DESC LIMIT 1",
+                      ((ticker or "").strip().upper(),)).fetchone()
+        return r[0] if r else None
+    finally:
+        c.close()
 
 
 def watchlist_rows(conn):
@@ -526,6 +547,7 @@ ROUTES = [
     (re.compile(r"^/api/autopsy$"), lambda c, m, qs, db: autopsy_cached(c)),
     (re.compile(r"^/api/watchlist$"), lambda c, m, qs, db: watchlist_rows(c)),
     (re.compile(r"^/api/tracker$"), lambda c, m, qs, db: tracker_panel(c)),
+    (re.compile(r"^/api/journal$"), lambda c, m, qs, db: journal_panel(c)),
     (re.compile(r"^/api/screen$"), lambda c, m, qs, db: screen_json(db)),
 ]
 
@@ -630,7 +652,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _watchlist_write(self, fn):
+    def _watchlist_write(self, fn, table="watchlist"):
         """Token first, then a small JSON body, then one write through the
         fenced connection."""
         if not self.authorized():
@@ -648,8 +670,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise HttpError(400, "body must be a JSON object")
             conn = connect_watchlist(self.db_path)
             try:
-                if not has_table(conn, "watchlist"):
-                    raise HttpError(503, "no watchlist table yet: run watchlist.py list once")
+                if not has_table(conn, table):
+                    raise HttpError(503, f"no {table} table yet: the tracker job creates it")
                 self.send_json(200, fn(conn, body))
             finally:
                 conn.close()
@@ -662,21 +684,36 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": f"{type(e).__name__}: {e}"})
 
     def do_POST(self):
+        import journal as JN
         import watchlist as WL
-        if urlparse(self.path).path != "/api/watchlist":
-            return self.refuse()
-
-        def add(conn, body):
-            rid, created = WL.add(conn, body.get("ticker"), WL.USER, notes=body.get("notes"))
-            return {"id": rid, "created": created}
-        self._watchlist_write(add)
+        path = urlparse(self.path).path
+        if path == "/api/watchlist":
+            def add(conn, body):
+                rid, created = WL.add(conn, body.get("ticker"), WL.USER, notes=body.get("notes"))
+                return {"id": rid, "created": created}
+            return self._watchlist_write(add, table="watchlist")
+        if path == "/api/journal":
+            def mark(conn, body):
+                price = body.get("entry_price") or last_close(self.db_path, body.get("ticker"))
+                tid = JN.add(conn, body.get("ticker"), body.get("window"), price, body.get("entry_date"),
+                             body.get("size"), body.get("notes"))
+                return {"id": tid}
+            return self._watchlist_write(mark, table="trades_journal")
+        m = re.match(r"^/api/journal/(\d+)/close$", path)
+        if m:
+            def close(conn, body):
+                tk = conn.execute("SELECT ticker FROM trades_journal WHERE id=?", (int(m.group(1)),)).fetchone()
+                price = body.get("exit_price") or (last_close(self.db_path, tk[0]) if tk else None)
+                return {"closed": JN.close(conn, m.group(1), price, body.get("exit_date"))}
+            return self._watchlist_write(close, table="trades_journal")
+        return self.refuse()
 
     def do_DELETE(self):
         import watchlist as WL
         m = re.match(r"^/api/watchlist/([A-Za-z.\-]{1,10})$", urlparse(self.path).path)
         if not m:
             return self.refuse()
-        self._watchlist_write(lambda conn, body: {"removed": WL.remove(conn, m.group(1))})
+        self._watchlist_write(lambda conn, body: {"removed": WL.remove(conn, m.group(1))}, table="watchlist")
 
     do_PUT = do_PATCH = refuse
 

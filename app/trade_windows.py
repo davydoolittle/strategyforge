@@ -395,7 +395,7 @@ def position(liquid, fresh, as_of):
         passed = sum(1 for x in rr.values() if x["pass"])
         margin = min((x["slack"] for x in rr.values() if x["slack"] is not None), default=None) if passed == 5 else None
         rows.append({"window": "position", "ticker": n["ticker"], "eligible": True, "passed": passed, "rules": rr,
-                     "margin": margin, "fcf_yield": n["f"]["fcf_yield"], "sector": n["sector"],
+                     "margin": margin, "fcf_yield": n["f"]["fcf_yield"], "sector": n["sector"], "revs": n["f"]["revs"],
                      "earnings": n["earnings"], "last_filed": n["last_filed"],
                      "excluded": "revenue down 2 years running" if n["f"]["rev_down2"] else None})
     listed = sorted([r for r in rows if r.get("passed") == 5 and not r.get("excluded")],
@@ -621,6 +621,10 @@ def run(conn, today=None, log=print):
             + (f"; near-misses {near}" if w == "position" else "")
             + (f"; SECTOR WARNING {sector_warning(rows, w)}" if sector_warning(rows, w) else ""))
     run_baskets(conn, log)
+    import journal
+    journal.update(conn, log)
+    import screens_report
+    screens_report.monthly(conn, log=log)
     return as_of, rows
 
 
