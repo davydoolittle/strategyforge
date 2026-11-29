@@ -464,6 +464,150 @@ def sector_warning(rows, window):
     return over or None
 
 
+# ------------------------------------------------------- paper baskets ---
+#
+# One equal-weight paper basket per window, from its top 10: POSITION
+# rebalanced on the first trading day of each month, SWING on the first trading
+# day of each week (normally Monday). The list used is the one scored at the
+# latest close before the rebalance day; fills at that day's open, 5 bps
+# slippage on every dollar traded, no commission. No names listed: cash, which
+# earns nothing here. Replayed whole from inception each run, so the stored
+# record always matches the stored lists and bars.
+
+SLIPPAGE = 0.0005
+BASKET_LABEL = "paper basket, forward record from {inception}; not a validated strategy"
+
+
+def ensure_basket_tables(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS tw_basket_nav (
+        window TEXT NOT NULL, date TEXT NOT NULL, nav REAL, spy_nav REAL, holdings TEXT,
+        PRIMARY KEY (window, date))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS tw_basket_rebal (
+        window TEXT NOT NULL, date TEXT NOT NULL, list_as_of TEXT, tickers TEXT, turnover REAL,
+        PRIMARY KEY (window, date))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS tw_basket_periods (
+        window TEXT NOT NULL, ticker TEXT NOT NULL, start TEXT NOT NULL, end TEXT, ret REAL,
+        PRIMARY KEY (window, ticker, start))""")
+    conn.commit()
+
+
+def rebalance_days(cal, window):
+    """Trading days in cal (sorted ISO dates) on which the basket rebalances."""
+    out, seen = [], set()
+    for d in cal:
+        key = d[:7] if window == "position" else date.fromisoformat(d).isocalendar()[:2]
+        if key not in seen:
+            seen.add(key)
+            out.append(d)
+    return out
+
+
+def lists_by_close(conn, window):
+    """{as_of: [tickers in rank order]} from tw_scores."""
+    out = {}
+    for a, t, r in conn.execute("SELECT as_of, ticker, rank FROM tw_scores WHERE window=? AND rank IS NOT NULL"
+                                " ORDER BY as_of, rank", (window,)):
+        out.setdefault(a, []).append(t)
+    for a, in conn.execute("SELECT DISTINCT as_of FROM tw_scores WHERE window=?", (window,)):
+        out.setdefault(a, [])
+    return out
+
+
+def simulate_basket(cal, lists, prices, spy, window):
+    """cal: trading days; lists: {as_of close: tickers}; prices: {ticker: {date:
+    (open, close)}}; spy: {date: close}. From the inception close (the first
+    stored list) on. Returns (navs [(date, nav, spy_nav, holdings)], rebalances
+    [(date, list close, tickers, one-way turnover)], periods [(ticker, start,
+    end or None, return)])."""
+    closes = sorted(lists)
+    if not closes:
+        return [], [], []
+    inception = closes[0]
+    days = [d for d in cal if d >= inception]
+    rb = {d for d in rebalance_days(days, window) if d > inception}
+    last = {}                                   # last known close per ticker
+
+    def price(t, d, which):                     # which: 0 open, 1 close; falls back to the last close
+        v = prices.get(t, {}).get(d)
+        if v:
+            last[t] = v[1]
+            return v[which]
+        return last.get(t)
+
+    cash, qty, entry = 1.0, {}, {}              # entry: ticker -> (start date, entry price)
+    navs, rebals, periods = [], [], []
+    spy0 = spy.get(inception)
+    for d in days:
+        if d in rb:
+            src = max((a for a in closes if a < d), default=None)
+            target = [t for t in (lists.get(src) or []) if price(t, d, 0)]
+            value = cash + sum(q * price(t, d, 0) for t, q in qty.items())
+            old_w = {t: q * price(t, d, 0) / value for t, q in qty.items()} if value else {}
+            new_w = {t: 1.0 / len(target) for t in target}
+            traded = sum(abs(new_w.get(t, 0.0) - old_w.get(t, 0.0)) for t in set(new_w) | set(old_w))
+            value *= 1 - SLIPPAGE * traded
+            for t in set(old_w) - set(new_w):
+                start, px0 = entry.pop(t)
+                periods.append((t, start, d, price(t, d, 0) / px0 - 1))
+            for t in set(new_w) - set(old_w):
+                entry[t] = (d, price(t, d, 0))
+            qty = {t: w * value / price(t, d, 0) for t, w in new_w.items()}
+            cash = value - sum(q * price(t, d, 0) for t, q in qty.items())
+            rebals.append((d, src, sorted(new_w), traded / 2))
+        nav = cash + sum(q * price(t, d, 1) for t, q in qty.items())
+        spy_nav = spy[d] / spy0 if spy0 and spy.get(d) else None
+        navs.append((d, nav, spy_nav, sorted(qty)))
+    for t, (start, px0) in entry.items():
+        periods.append((t, start, None, last[t] / px0 - 1 if last.get(t) else None))
+    return navs, rebals, periods
+
+
+def basket_stats(navs, periods, rebals):
+    if not navs:
+        return None
+    nav = [n for _, n, _, _ in navs]
+    peak, dd = nav[0], 0.0
+    for x in nav:
+        peak = max(peak, x)
+        dd = min(dd, x / peak - 1)
+    spy = [s for _, _, s, _ in navs if s is not None]
+    done = [r for *_, r in periods if r is not None]
+    return {"inception": navs[0][0], "last": navs[-1][0], "return": nav[-1] - 1, "max_dd": dd,
+            "spy_return": (spy[-1] - 1) if spy else None,
+            "hit_rate": sum(1 for r in done if r > 0) / len(done) if done else None, "positions": len(done),
+            "turnover": sum(r[3] for r in rebals) / len(rebals) if rebals else None, "rebalances": len(rebals)}
+
+
+def run_baskets(conn, log=print):
+    ensure_basket_tables(conn)
+    spy_b = bars(conn, "SPY")
+    spy = {x[0]: x[4] for x in spy_b}
+    out = {}
+    for window in ("position", "swing"):
+        lists = lists_by_close(conn, window)
+        if not lists:
+            continue
+        tickers = sorted({t for v in lists.values() for t in v})
+        prices = {t: {x[0]: (x[1], x[4]) for x in bars(conn, t)} for t in tickers}
+        cal = sorted(set(spy) | {d for p in prices.values() for d in p})
+        navs, rebals, periods = simulate_basket(cal, lists, prices, spy, window)     # compute first
+        conn.execute("DELETE FROM tw_basket_nav WHERE window=?", (window,))
+        conn.execute("DELETE FROM tw_basket_rebal WHERE window=?", (window,))
+        conn.execute("DELETE FROM tw_basket_periods WHERE window=?", (window,))
+        conn.executemany("INSERT INTO tw_basket_nav VALUES (?, ?, ?, ?, ?)",
+                         [(window, d, n, s, json.dumps(h)) for d, n, s, h in navs])
+        conn.executemany("INSERT INTO tw_basket_rebal VALUES (?, ?, ?, ?, ?)",
+                         [(window, d, src, json.dumps(t), tv) for d, src, t, tv in rebals])
+        conn.executemany("INSERT INTO tw_basket_periods VALUES (?, ?, ?, ?, ?)",
+                         [(window, t, a, b, r) for t, a, b, r in periods])
+        conn.commit()
+        out[window] = basket_stats(navs, periods, rebals)
+        st = out[window]
+        log(f"basket {window}: inception {st['inception']}, {st['rebalances']} rebalances, NAV {1 + st['return']:.4f}"
+            + (f", SPY {1 + st['spy_return']:.4f}" if st["spy_return"] is not None else ""))
+    return out
+
+
 def run(conn, today=None, log=print):
     as_of, rows = score(conn, today)
     if not as_of:
@@ -476,6 +620,7 @@ def run(conn, today=None, log=print):
         log(f"trade window {w} as of {as_of}: {[r['ticker'] for r in listed]}"
             + (f"; near-misses {near}" if w == "position" else "")
             + (f"; SECTOR WARNING {sector_warning(rows, w)}" if sector_warning(rows, w) else ""))
+    run_baskets(conn, log)
     return as_of, rows
 
 

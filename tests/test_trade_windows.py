@@ -117,5 +117,56 @@ class TestEarningsAndStore(unittest.TestCase):
         self.assertIsNone(TW.sector_warning(rows[:8], "position"))
 
 
+def days(start, n):
+    from datetime import timedelta
+    d, out = date.fromisoformat(start), []
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+class TestBaskets(unittest.TestCase):
+    def test_rebalance_days(self):
+        cal = days("2026-11-27", 30)                                   # Fri 27 Nov onwards
+        self.assertEqual(TW.rebalance_days(cal, "position")[:2], ["2026-11-27", "2026-12-01"])
+        self.assertEqual(TW.rebalance_days(cal, "swing")[1:3], ["2026-11-30", "2026-12-07"])
+
+    def test_fill_at_open_from_the_previous_close_list(self):
+        cal = days("2026-11-27", 8)                                    # 27 Nov .. 8 Dec
+        lists = {"2026-11-27": ["A", "B"], "2026-12-04": ["A"]}
+        prices = {"A": {d: (10.0, 11.0) if d == "2026-11-30" else (11.0, 11.0) for d in cal},
+                  "B": {d: (20.0, 20.0) for d in cal}}
+        spy = {d: 100.0 + k for k, d in enumerate(cal)}
+        navs, rebals, periods = TW.simulate_basket(cal, lists, prices, spy, "swing")
+        nav = dict((d, n) for d, n, _, _ in navs)
+        self.assertEqual(nav["2026-11-27"], 1.0)                       # inception: cash
+        # Monday 30 Nov: half in A at 10 (closes 11), half in B at 20; slippage 5 bp on 100% traded
+        v = 1.0 * (1 - TW.SLIPPAGE * 1.0)
+        self.assertAlmostEqual(nav["2026-11-30"], v / 2 / 10 * 11 + v / 2)
+        self.assertEqual(rebals[0][:3], ("2026-11-30", "2026-11-27", ["A", "B"]))
+        self.assertAlmostEqual(rebals[0][3], 0.5)                      # one-way turnover of a full buy
+        # Monday 7 Dec uses Friday 4 Dec's list: only A
+        self.assertEqual(rebals[1][:3], ("2026-12-07", "2026-12-04", ["A"]))
+        self.assertEqual([p[:3] for p in periods if p[0] == "B"], [("B", "2026-11-30", "2026-12-07")])
+        self.assertAlmostEqual([p for p in periods if p[0] == "B"][0][3], 0.0)
+        self.assertAlmostEqual(navs[-1][2], spy[cal[-1]] / spy["2026-11-27"])
+        st = TW.basket_stats(navs, periods, rebals)
+        self.assertEqual(st["inception"], "2026-11-27")
+        self.assertEqual(st["rebalances"], 2)
+        self.assertEqual(st["hit_rate"], 0.5)                          # A +10% (still held), B flat: not a hit
+
+    def test_empty_list_holds_cash(self):
+        cal = days("2026-11-27", 6)
+        navs, rebals, _ = TW.simulate_basket(cal, {"2026-11-27": []}, {}, {d: 1.0 for d in cal}, "swing")
+        self.assertTrue(all(n == 1.0 for _, n, _, _ in navs))
+        self.assertEqual(rebals[0][2], [])
+
+    def test_label(self):
+        self.assertEqual(TW.BASKET_LABEL.format(inception="2026-11-27"),
+                         "paper basket, forward record from 2026-11-27; not a validated strategy")
+
+
 if __name__ == "__main__":
     unittest.main()
