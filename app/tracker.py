@@ -207,6 +207,8 @@ def main_cli(argv=None):
             screens.run(conn)
         except ImportError:
             pass
+        import trade_windows
+        trade_windows.run(conn)
     return 0
 
 

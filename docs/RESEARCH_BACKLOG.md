@@ -50,3 +50,17 @@ are fixed here and shown on screen; a change is a dated line in DECISION_LOG.
 | momentum | top decile of the S&P 100 by 12-month return / 12-month realised volatility, excluding names in the top 10% by 1-month return | 10 names |
 | value_quality | Piotroski F-score >= 7, trailing P/E below its SEC sector median, FCF yield > 0 | 10 names |
 | insider_cluster | >= 3 open-market purchases by >= 2 distinct insiders within 30 days, by transaction date | 10 names |
+
+## Declined for this data: day trading (P9.5, 2026-11-29)
+
+Not built. The data here cannot support it honestly:
+
+- **Daily bars only.** Every price in this project is a daily bar; intraday entries, stops and the opening gap cannot be simulated.
+- **No usable relative volume.** Alpaca's free feed for live intraday data is IEX only, about 2% of US volume, so "relative volume" from it would measure IEX, not the market.
+- **The pattern day trader rule.** Four or more day trades in five business days in a margin account under $25,000 restricts the account (FINRA Rule 4210), so a day-trading window would mostly describe trades the owner could not take.
+
+For reference only, the criteria commonly cited for day-trading candidates: an opening gap of at least 4% on a catalyst; relative volume at least 2x; float under 100 million shares, or a mega-cap; price between $5 and $100; daily ATR at least 1.5% of price; average daily volume at least 1 million shares. None of these is tested here.
+
+## Trade windows (P9.5): declared rules
+
+The POSITION and SWING rules, floors, ranking, near-miss and arrow definitions are fixed in `app/trade_windows.py`'s docstring and V2_PROMPT P9.5, and shown on screen. A change is a dated line in DECISION_LOG.
