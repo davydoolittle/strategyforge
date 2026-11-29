@@ -649,13 +649,17 @@ function ruleCell(code, x) {
   return el("span", { title: tip }, el("b", {}, code + " "), `${fmtRule(code, x.value)} vs ${fmtRule(code, x.threshold)} (${margin}) `,
             a ? el("span", { class: a[1] }, a[0]) : "", proj ? el("span", { class: "pct" }, proj.trim()) : "");
 }
-async function markTraded(ticker, window, last) {
-  const price = window.prompt ? prompt(`Entry price for ${ticker} (${window})`, last ?? "") : null;
+async function markTraded(ticker, win, last) {
+  // "win", not "window": a parameter named window would hide the browser's window object
+  const price = prompt(`Entry price for ${ticker} (${win} window). Leave blank for the last close.`, last ?? "");
   if (price === null) return;
   const size = prompt("Size (optional, shares)", "") || null;
   const notes = prompt("Notes (optional)", "") || null;
-  try { await apiSend("POST", "/api/journal", { ticker, window, entry_price: price || null, size, notes }); loadJournal(); }
-  catch (e) { alert(e.message); }
+  try {
+    const r = await apiSend("POST", "/api/journal", { ticker, window: win, entry_price: price || null, size, notes });
+    alert(`${ticker} recorded in the trade journal as trade #${r.id}`);
+    loadJournal();
+  } catch (e) { alert("Not recorded: " + e.message); }
 }
 function windowTable(w, d) {
   const box = $("tw-" + w);
@@ -681,7 +685,8 @@ function windowTable(w, d) {
     body.push(el("tr", { class: "grey" }, el("td", {}, "near"), el("td", { class: "l" }, r.ticker),
       el("td", { class: "l" }, `4 of 5; fails ${r.failed.join(", ")}`, infoBtn("tw_near_miss", "near-miss")),
       el("td", { class: "l" }, ...r.failed.map((c) => el("div", {}, ruleCell(c, r.rules[c])))),
-      ...(w === "swing" ? [el("td", {}, "")] : []), el("td", {}, ""), el("td", {}, "")));
+      ...(w === "swing" ? [el("td", {}, "")] : []), el("td", {}, ""),
+      el("td", {}, el("button", { on: ["click", () => markTraded(r.ticker, w, r.close)] }, "mark as traded"))));
   }
   for (const r of d.grey || []) {
     body.push(el("tr", { class: "grey" }, el("td", {}, "–"), el("td", { class: "l" }, r.ticker),

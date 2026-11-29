@@ -396,6 +396,7 @@ def position(liquid, fresh, as_of):
         margin = min((x["slack"] for x in rr.values() if x["slack"] is not None), default=None) if passed == 5 else None
         rows.append({"window": "position", "ticker": n["ticker"], "eligible": True, "passed": passed, "rules": rr,
                      "margin": margin, "fcf_yield": n["f"]["fcf_yield"], "sector": n["sector"], "revs": n["f"]["revs"],
+                     "close": n["p"]["close"],
                      "earnings": n["earnings"], "last_filed": n["last_filed"],
                      "excluded": "revenue down 2 years running" if n["f"]["rev_down2"] else None})
     listed = sorted([r for r in rows if r.get("passed") == 5 and not r.get("excluded")],

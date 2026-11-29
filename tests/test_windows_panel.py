@@ -72,6 +72,22 @@ class TestWindowsPanel(unittest.TestCase):
                 for s in v.values():
                     self.assertIsNone(TRADE_CALL.search(s), k)
 
+    def test_page_never_hides_the_browser_window_object(self):
+        """A parameter or variable named `window` hid the browser's window object
+        and silently broke "mark as traded" (2026-11-29)."""
+        with open(PAGE) as f:
+            js = f.read()
+        js = js[js.index("<script>\n"):]
+        self.assertIsNone(re.search(r"function\s*\w*\s*\([^)]*\bwindow\b[^)]*\)", js))
+        self.assertIsNone(re.search(r"\(\s*[^()]*\bwindow\b[^()]*\)\s*=>", js))
+        self.assertIsNone(re.search(r"\b(let|const|var)\s+window\b", js))
+
+    def test_every_window_row_can_be_marked(self):
+        with open(PAGE) as f:
+            js = f.read()
+        body = js[js.index("function windowTable("):js.index("async function loadWindows(")]
+        self.assertGreaterEqual(body.count("markTraded(r.ticker, w, r.close)"), 2)   # listed rows and near-misses
+
     def test_no_scores_yet(self):
         self.assertIn("no trade-window scores yet", web.windows_panel(sqlite3.connect(":memory:"))["missing"])
 
