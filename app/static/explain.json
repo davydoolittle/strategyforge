@@ -652,5 +652,137 @@
   "traditional_reading": "About 15-20% a year is normal for the stock market; under 5% is bond- or cash-like.",
   "what_the_record_shows": "Bitcoin's yearly volatility ran above 50% in 2021-2026, about three times the stock market's (F22).",
   "source": "https://en.wikipedia.org/wiki/Volatility_(finance)"
+ },
+ "panel_windows": {
+  "what_it_is": "Two short lists from fixed rules: Position for solid, fairly priced companies to hold for months, Swing for strong uptrends to hold for weeks. Each list is rebuilt every day from the last close.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Listed rows passed all five rules; grey rows are near-misses or names whose financial data is too old. 'What would remove it' shows the rule closest to failing, with an arrow for which way it is moving.",
+  "source": "app/trade_windows.py (daily bars from Alpaca, company financials from SEC filings; updated daily in the tracker job)"
+ },
+ "panel_journal": {
+  "what_it_is": "Your own record of trades you said you took from the windows, with how each is doing and a daily traffic-light status.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Each row is one trade: entry, latest or exit price, profit or loss, drop from its best price, days held and today's status with the reason. Hover the status to see its history.",
+  "source": "app/journal.py (your entries; prices from the tracker's daily bars; status updated daily)"
+ },
+ "tw_position": {
+  "what_it_is": "The position window: companies that grow, earn good margins, borrow little, turn profit into cash and trade below their usual and their industry's valuation.",
+  "traditional_reading": "These are rules in the quality-value tradition of Peter Lynch and Warren Buffett: buy good businesses at sensible prices and hold them.",
+  "what_the_record_shows": "This project's own value test on 2017-2026 S&P 500 data found no edge (F23); this window shows facts by stated rules, not a validated signal.",
+  "source": "https://en.wikipedia.org/wiki/Value_investing"
+ },
+ "tw_swing": {
+  "what_it_is": "The swing window: stocks in a strong, orderly uptrend, near their highs, stronger than the market, with buying volume.",
+  "traditional_reading": "Mark Minervini's Trend Template, with William O'Neil's volume confirmation (CAN SLIM): buy leaders in confirmed uptrends, sell quickly when they fail.",
+  "what_the_record_shows": "This project's 2026 tests found no timing edge from trend rules on funds (F20, F22); here the rules only rank stocks.",
+  "source": "https://en.wikipedia.org/wiki/CAN_SLIM"
+ },
+ "tw_P1": {
+  "what_it_is": "Revenue grew in each of the last three fiscal years, and its three-year growth rate beats the sector's middle value. Two years of falling revenue removes a name entirely.",
+  "traditional_reading": "Steady growth above peers is read as a healthy, expanding business.",
+  "how_to_read_this_panel": "Shown as the company's 3-year growth rate against the sector median.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_P2": {
+  "what_it_is": "Net profit margin (profit kept from each dollar of sales) is above the sector's middle value and at least 3%, or 10% for technology companies.",
+  "traditional_reading": "Higher margins than peers are read as pricing power.",
+  "how_to_read_this_panel": "Shown as margin against the harder of the two bars.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_P3": {
+  "what_it_is": "Total debt is less than three years of net profit. A company that is losing money fails.",
+  "traditional_reading": "Low debt relative to profit is read as safety: the business could repay quickly.",
+  "how_to_read_this_panel": "Lower is better; shown as debt divided by profit against 3.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_P4": {
+  "what_it_is": "Cash actually received from the business over the last year is at least the reported profit.",
+  "traditional_reading": "Profit that turns into cash is read as real; profit far above cash flow can be an accounting warning.",
+  "how_to_read_this_panel": "Shown as operating cash flow against net income.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_P5": {
+  "what_it_is": "The price-to-earnings ratio is below its own five-year average and below the sector's middle value.",
+  "traditional_reading": "Cheaper than usual and cheaper than peers is the classic value test.",
+  "how_to_read_this_panel": "Lower is better; shown against the harder of the two bars.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_S1": {
+  "what_it_is": "The price is above its 50-day average, which is above the 150-day, which is above the 200-day: averages stacked in order.",
+  "traditional_reading": "A stacked order is read as a healthy, established uptrend.",
+  "how_to_read_this_panel": "Shown for the pair of averages closest to crossing.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_S2": {
+  "what_it_is": "The 200-day average is higher than it was 21 trading days (about a month) ago.",
+  "traditional_reading": "A rising long-term average is read as the trend still pointing up.",
+  "how_to_read_this_panel": "Shown as today's 200-day average against a month ago.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_S3": {
+  "what_it_is": "The price is at least 30% above its lowest point of the last year and within 25% of its highest.",
+  "traditional_reading": "Read as a stock that has recovered strongly and is near its highs, not stuck near its lows.",
+  "how_to_read_this_panel": "Shown for whichever of the two bars is closer.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_S4": {
+  "what_it_is": "Over 12 months the stock beat the S&P 500 by more than 70% of the names on this list did.",
+  "traditional_reading": "Leaders that outpace the market are read as more likely to keep doing so.",
+  "how_to_read_this_panel": "Shown as the stock's growth against SPY's, against the top-30% cut.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_S5": {
+  "what_it_is": "Over the last 50 trading days, more shares traded on up days than on down days.",
+  "traditional_reading": "Read as buyers being more eager than sellers: accumulation.",
+  "how_to_read_this_panel": "Shown as up-day against down-day volume.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_why": {
+  "what_it_is": "The five values that put the name on the list, one per rule, each with a tick.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Hover a value for the rule it belongs to.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_arrows": {
+  "what_it_is": "Which way each rule is moving: green up arrow means toward passing, red down arrow means away, grey bar means unchanged. Judged against the rule, so a falling P/E is green.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Price rules compare with 5 trading days ago; financial rules with the last filing before the newest. Hover for the dates. A projection appears only if passing is under 60 sessions or 2 quarters away at the current pace.",
+  "source": "app/trade_windows.py (gap history stored in tw_gaps)"
+ },
+ "tw_method_stop": {
+  "what_it_is": "For the swing window: the higher of 7% below the last close and the 50-day average.",
+  "traditional_reading": "Swing traders traditionally cut a loss at 7-8% or on a break of the 50-day average.",
+  "how_to_read_this_panel": "A reference level from the method, not an order.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_earnings": {
+  "what_it_is": "Earnings are probably due within 10 days, estimated from when the company filed its report this time last year.",
+  "traditional_reading": "Prices often jump on earnings day, so traders traditionally treat it as extra risk.",
+  "how_to_read_this_panel": "An estimate only (plus or minus 3 days); check the company's announced date.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_near_miss": {
+  "what_it_is": "A position-window name that meets four of the five rules. Shown grey with the failed rule, its gap and its arrow.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Watch the arrow: green means the failed rule is moving toward passing.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_sector_warning": {
+  "what_it_is": "More than four of the ten names on a list come from the same industry.",
+  "traditional_reading": "Concentration in one industry is traditionally read as hidden risk: they tend to fall together.",
+  "how_to_read_this_panel": "Shown when it happens, with the industry code.",
+  "source": "app/trade_windows.py"
+ },
+ "tw_basket": {
+  "what_it_is": "An imaginary portfolio holding each window's ten names in equal amounts, rebalanced monthly (position) or weekly (swing), with small trading costs, compared with simply holding SPY.",
+  "traditional_reading": "n/a",
+  "what_the_record_shows": "Started at the close of 2026-11-27, so its record is short. It shows what the stated rules would have done, going forward; it is not a validated strategy.",
+  "source": "app/trade_windows.py (tw_basket_nav, tw_basket_rebal, tw_basket_periods)"
+ },
+ "tw_journal": {
+  "what_it_is": "Each open trade gets a daily colour by fixed rules. Green: nothing triggered. Yellow: a warning, such as one rule failing or a 7-15% loss. Red: a stronger warning, such as two rules failing or a 10-25% loss.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "The reason and its number are shown with the colour. These are the method's rules of thumb, not instructions.",
+  "source": "app/journal.py"
  }
 }

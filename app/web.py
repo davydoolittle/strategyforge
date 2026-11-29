@@ -31,6 +31,8 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
   POST /api/watchlist {"ticker","notes"}   add a user row (token; the ticker must be
                                       an equity instrument)
   DELETE /api/watchlist/<ticker>      mark the user's row removed (kept as history)
+  /api/windows                        the POSITION and SWING trade windows, near-misses,
+                                      trend arrows and paper baskets (trade_windows.py)
   /api/journal                        the trade journal with measures and status history
   POST /api/journal {"ticker","window","entry_price","entry_date","size","notes"}
                                       mark a trade (entry price defaults to the last close)
@@ -177,6 +179,40 @@ def tracker_panel(conn):
                             "note": m.get("note"), "added": by[t],
                             "pending": None if _changes(conn, t)["price"] is not None else
                             "just added: prices and financials arrive within the hour"})
+    return out
+
+
+WINDOWS_FOOTER = ("Screens rank by stated rules; nothing here is a validated signal. "
+                  "Baskets and marked trades are the forward record.")
+
+
+def windows_panel(conn):
+    """Both trade windows at the latest scored close, with their paper baskets."""
+    import trade_windows as TW
+    out = {"footer": WINDOWS_FOOTER, "rule_text": TW.RULE_TEXT, "windows": {}}
+    if not has_table(conn, "tw_scores"):
+        out["missing"] = "no trade-window scores yet: the tracker job writes them"
+        return out
+    as_of = conn.execute("SELECT MAX(as_of) FROM tw_scores").fetchone()[0]
+    for w in ("position", "swing"):
+        rows = [json.loads(j) for (j,) in conn.execute("SELECT score_json FROM tw_scores WHERE as_of=? AND window=?",
+                                                       (as_of, w))]
+        listed = sorted((r for r in rows if r.get("rank")), key=lambda r: r["rank"])
+        near = sorted((r for r in rows if r.get("near_miss")), key=lambda r: r["ticker"])
+        grey = sorted((r for r in rows if not r.get("eligible") and r.get("last_filed")), key=lambda r: r["ticker"])
+        basket = None
+        if has_table(conn, "tw_basket_nav"):
+            navs = conn.execute("SELECT date, nav, spy_nav FROM tw_basket_nav WHERE window=? ORDER BY date", (w,)).fetchall()
+            periods = conn.execute("SELECT ticker, start, end, ret FROM tw_basket_periods WHERE window=?", (w,)).fetchall()
+            rebals = conn.execute("SELECT date, list_as_of, tickers, turnover FROM tw_basket_rebal WHERE window=? ORDER BY date",
+                                  (w,)).fetchall()
+            st = TW.basket_stats([(d, n, sp, []) for d, n, sp in navs], periods, [(d, a, json.loads(t), tv) for d, a, t, tv in rebals])
+            if st:
+                basket = {**st, "label": TW.BASKET_LABEL.format(inception=st["inception"]),
+                          "curve": [{"date": d, "nav": n, "spy": sp} for d, n, sp in navs],
+                          "holdings": json.loads(rebals[-1][2]) if rebals else []}
+        out["windows"][w] = {"as_of": as_of, "listed": listed, "near_misses": near, "grey": grey,
+                             "sector_warning": TW.sector_warning(rows, w), "basket": basket}
     return out
 
 
@@ -548,6 +584,7 @@ ROUTES = [
     (re.compile(r"^/api/watchlist$"), lambda c, m, qs, db: watchlist_rows(c)),
     (re.compile(r"^/api/tracker$"), lambda c, m, qs, db: tracker_panel(c)),
     (re.compile(r"^/api/journal$"), lambda c, m, qs, db: journal_panel(c)),
+    (re.compile(r"^/api/windows$"), lambda c, m, qs, db: windows_panel(c)),
     (re.compile(r"^/api/screen$"), lambda c, m, qs, db: screen_json(db)),
 ]
 

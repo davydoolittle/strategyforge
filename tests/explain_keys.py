@@ -31,6 +31,8 @@ def referenced_keys():
              ("SUPPORTED", "SUGGESTIVE", "NOT SUPPORTED", "OPPOSITE", "TOO FEW")}         # pattern verdicts
     keys |= {s.lower() for s in ("Bull", "Flat", "Bear")}                                 # trend words
     keys |= {f"A{i}" for i in range(1, 10)}                                               # adversary attacks
+    import trade_windows as TW
+    keys |= {"tw_" + c for c in TW.RULE_TEXT}                                             # trade-window criteria
     keys |= {row[0] for row in MC.INDICATORS}                                             # web.py: context rows
     with open(os.path.join(APP, "market_context.py")) as f:
         keys |= set(re.findall(r'"key": "([a-z0-9_]+)"', f.read()))                       # web.py: derived rows

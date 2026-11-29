@@ -508,5 +508,25 @@
   "term": "Pattern status",
   "remember": "The verdict each saying got when tested: SUPPORTED, SUGGESTIVE, NOT SUPPORTED, OPPOSITE or TOO FEW.",
   "plain": "Click the (i) beside each status word for what it means. No saying reached SUPPORTED."
+ },
+ "panel_windows": {
+  "term": "Trade windows",
+  "remember": "Two daily short-lists by fixed rules: Position (quality at a fair price) and Swing (strong uptrends).",
+  "plain": "Each list is up to ten names that pass all five of its rules at the last close, with near-misses, trend arrows and a paper basket that follows each list. Rules, not recommendations.",
+  "provenance": {
+   "from": "Daily bars from Alpaca; company financials from SEC filings; the tracker's names",
+   "made_by": "trade_windows.py",
+   "updated": "daily (job 'tracker')"
+  }
+ },
+ "panel_journal": {
+  "term": "Trade journal",
+  "remember": "Your own log of trades taken from the windows, with a daily traffic-light check.",
+  "plain": "Mark a row as traded, close it later; each open trade is checked every day against fixed warning rules, with the reason shown.",
+  "provenance": {
+   "from": "Your entries, plus the tracker's daily prices",
+   "made_by": "journal.py",
+   "updated": "status daily (job 'tracker')"
+  }
  }
 }

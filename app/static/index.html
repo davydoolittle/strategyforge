@@ -70,6 +70,13 @@
   .b-fwd { background: #1d2a3a; color: var(--accent); }
   pre.report { white-space: pre-wrap; margin: 0 0 10px; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace;
                background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .tw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .tw-grid h3 { margin: 0 0 6px; font-size: 13px; }
+  .arrow-up { color: var(--good); } .arrow-down { color: var(--bad); } .arrow-flat { color: var(--muted); }
+  tr.grey td { color: var(--muted); }
+  .st-green { color: var(--good); font-weight: 600; } .st-yellow { color: var(--warn); font-weight: 600; }
+  .st-red { color: var(--bad); font-weight: 600; }
+  .basket { margin-top: 8px; } .basket canvas { max-height: 160px; }
   .pct { display: block; font-size: 11px; color: var(--muted); }
   .trk-by { display: inline-block; margin: 1px 2px; }
   .trend-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
@@ -171,6 +178,23 @@
     <div class="scroll" style="margin-top:10px"><table id="ins-buys"><thead></thead><tbody></tbody></table></div>
     <div class="muted">What insiders reported doing, nothing more. No study has tested whether any of it predicts
       a move. Sales are not shown: most large-company selling is routine.</div>
+  </section>
+
+  <section class="wide">
+    <h2 data-g="panel_windows">Trade windows <small id="tw-meta">rule-based screens on the tracker's names (trade_windows.py)</small></h2>
+    <div class="tw-grid">
+      <div><h3 id="tw-h-position">Position <small>quality and value, months to years</small></h3>
+        <div id="tw-position"></div></div>
+      <div><h3 id="tw-h-swing">Swing <small>trend and strength, weeks</small></h3>
+        <div id="tw-swing"></div></div>
+    </div>
+    <div id="tw-foot" class="muted"></div>
+  </section>
+
+  <section class="wide">
+    <h2 data-g="panel_journal">Trade journal <small>trades you marked from the windows (journal.py)</small></h2>
+    <div class="scroll"><table id="journal"><thead></thead><tbody></tbody></table></div>
+    <div id="jn-foot" class="muted"></div>
   </section>
 
   <section class="wide">
@@ -600,6 +624,129 @@ const TRK_COLS = [
   ["current_ratio", "current", 1, 2], ["fcf_yield", "FCF yield", 100, 1], ["revenue_growth_3y", "rev. 3y", 100, 1],
   ["eps_growth_3y", "EPS 3y", 100, 1], ["share_change_1y", "shares 1y", 100, 1], ["altman_z", "Altman Z", 1, 1],
 ];
+const ARROW = { up: ["▲", "arrow-up", "moved toward passing"], down: ["▼", "arrow-down", "moved away from passing"],
+                flat: ["▬", "arrow-flat", "unchanged (within 1% of the gap)"] };
+const RULE_FMT = { P1: "pct", P2: "pct", P3: "x", P4: "usd", P5: "x", S1: "px", S2: "px", S3: "px", S4: "x", S5: "vol" };
+function fmtRule(r, v) {
+  if (v === null || v === undefined) return "–";
+  const f = RULE_FMT[r];
+  if (f === "pct") return (100 * v).toFixed(1) + "%";
+  if (f === "usd") return "$" + (v / 1e9).toFixed(1) + "B";
+  if (f === "vol") return (v / 1e6).toFixed(1) + "M sh";
+  if (f === "px") return "$" + v.toFixed(2);
+  return v.toFixed(2);
+}
+function ruleCell(code, x) {
+  // value, bar, margin to the bar, and the arrow with its comparison in the tooltip
+  if (!x) return el("span", {}, "–");
+  const a = x.arrow ? ARROW[x.arrow] : null;
+  const margin = x.slack === null || x.slack === undefined ? "n/a" : (x.slack >= 0 ? "+" : "") + (100 * x.slack).toFixed(1) + "%";
+  const proj = x.projection ? (x.projection.sessions !== undefined ? ` About ${x.projection.sessions} sessions to pass at this rate.`
+                                                                   : ` About ${x.projection.quarters} quarters to pass at this rate.`) : "";
+  const cmp = x.cmp_slack === null || x.cmp_slack === undefined ? "" : ` Then ${(100 * x.cmp_slack).toFixed(1)}%.`;
+  const tip = `${code}: ${x.text}. ${x.note}. Value ${fmtRule(code, x.value)}, bar ${fmtRule(code, x.threshold)}, margin ${margin}.` +
+    (a ? ` Compared with ${x.cmp_date}: ${a[2]}.${cmp}${proj}` : " No comparison point yet.");
+  return el("span", { title: tip }, el("b", {}, code + " "), `${fmtRule(code, x.value)} vs ${fmtRule(code, x.threshold)} (${margin}) `,
+            a ? el("span", { class: a[1] }, a[0]) : "", proj ? el("span", { class: "pct" }, proj.trim()) : "");
+}
+async function markTraded(ticker, window, last) {
+  const price = window.prompt ? prompt(`Entry price for ${ticker} (${window})`, last ?? "") : null;
+  if (price === null) return;
+  const size = prompt("Size (optional, shares)", "") || null;
+  const notes = prompt("Notes (optional)", "") || null;
+  try { await apiSend("POST", "/api/journal", { ticker, window, entry_price: price || null, size, notes }); loadJournal(); }
+  catch (e) { alert(e.message); }
+}
+function windowTable(w, d) {
+  const box = $("tw-" + w);
+  if (!d) { box.replaceChildren(el("div", { class: "empty" }, "no scores yet")); return; }
+  const codes = w === "position" ? ["P1", "P2", "P3", "P4", "P5"] : ["S1", "S2", "S3", "S4", "S5"];
+  const t = el("table", {}, el("thead"), el("tbody"));
+  t.tHead.append(el("tr", {}, el("th", {}, "#"), el("th", { class: "l" }, "ticker"),
+    el("th", { class: "l" }, "why listed", infoBtn("tw_why", "why listed")),
+    el("th", { class: "l" }, "what would remove it", infoBtn("tw_arrows", "trend arrows")),
+    ...(w === "swing" ? [el("th", {}, "method stop", infoBtn("tw_method_stop", "method stop"))] : []),
+    el("th", {}, "earnings", infoBtn("tw_earnings", "earnings flag")), el("th", {}, "")));
+  const body = [];
+  for (const r of d.listed) {
+    body.push(el("tr", {}, el("td", {}, String(r.rank)), el("td", { class: "l" }, el("b", {}, r.ticker)),
+      el("td", { class: "l" }, ...codes.map((c) => el("span", { title: `${c}: ${r.rules[c].text}. ${r.rules[c].note}` },
+        `${c} ${fmtRule(c, r.rules[c].value)} ✓ `))),
+      el("td", { class: "l" }, r.removal ? ruleCell(r.removal, r.rules[r.removal]) : "–"),
+      ...(w === "swing" ? [el("td", {}, "$" + fmt(r.method_stop, 2))] : []),
+      el("td", {}, r.earnings && r.earnings.flag ? el("span", { class: "badge b-soft", title: `filed ${r.earnings.basis} last year` }, "within 10 days") : ""),
+      el("td", {}, el("button", { on: ["click", () => markTraded(r.ticker, w, r.close)] }, "mark as traded"))));
+  }
+  for (const r of d.near_misses || []) {
+    body.push(el("tr", { class: "grey" }, el("td", {}, "near"), el("td", { class: "l" }, r.ticker),
+      el("td", { class: "l" }, `4 of 5; fails ${r.failed.join(", ")}`, infoBtn("tw_near_miss", "near-miss")),
+      el("td", { class: "l" }, ...r.failed.map((c) => el("div", {}, ruleCell(c, r.rules[c])))),
+      ...(w === "swing" ? [el("td", {}, "")] : []), el("td", {}, ""), el("td", {}, "")));
+  }
+  for (const r of d.grey || []) {
+    body.push(el("tr", { class: "grey" }, el("td", {}, "–"), el("td", { class: "l" }, r.ticker),
+      el("td", { class: "l", colspan: 2 }, r.excluded), ...(w === "swing" ? [el("td", {}, "")] : []), el("td", {}, ""), el("td", {}, "")));
+  }
+  if (!body.length) body.push(el("tr", {}, el("td", { class: "l empty", colspan: 7 }, "no name meets all five rules today")));
+  t.tBodies[0].replaceChildren(...body);
+  const legend = el("div", { class: "muted" }, "Rules: ", ...codes.map((c) => el("span", {}, c, infoBtn("tw_" + c, c), " ")));
+  const parts = [legend, el("div", { class: "scroll" }, t)];
+  if (d.sector_warning) parts.push(el("div", { class: "err" }, "Sector warning: more than 4 of 10 share a sector (" +
+    Object.entries(d.sector_warning).map(([k, v]) => `SIC ${k}: ${v}`).join(", ") + ")", infoBtn("tw_sector_warning", "sector warning")));
+  const b = d.basket;
+  if (b) {
+    const c = el("canvas");
+    parts.push(el("div", { class: "basket" }, el("b", {}, "Paper basket "), infoBtn("tw_basket", "paper basket"),
+      el("span", { class: "muted" }, ` ${b.label}`),
+      el("div", {}, `return ${pct1(b.return, 100)}% vs SPY ${pct1(b.spy_return, 100)}% · max DD ${pct1(b.max_dd, 100)}% · ` +
+        `hit rate ${b.hit_rate === null ? "–" : (100 * b.hit_rate).toFixed(0) + "%"} of ${b.positions} closed holdings · ` +
+        `turnover ${b.turnover === null ? "–" : (100 * b.turnover).toFixed(0) + "%"} per rebalance · ${b.rebalances} rebalances`), c));
+    setTimeout(() => new Chart(c, { type: "line", data: { labels: b.curve.map((x) => x.date), datasets: [
+      { label: "basket", data: b.curve.map((x) => x.nav), borderColor: css("--accent"), borderWidth: 1.5, pointRadius: 0 },
+      { label: "SPY", data: b.curve.map((x) => x.spy), borderColor: css("--muted"), borderWidth: 1, pointRadius: 0 }] },
+      options: { animation: false, plugins: { legend: { display: true } }, scales: { x: { display: false } } } }), 0);
+  }
+  box.replaceChildren(...parts);
+}
+async function loadWindows() {
+  let d;
+  try { d = await api("/api/windows"); } catch (e) { fail($("tw-position"), e); return; }
+  windowTable("position", d.windows.position);
+  windowTable("swing", d.windows.swing);
+  const asOf = (d.windows.position || d.windows.swing || {}).as_of;
+  $("tw-meta").textContent = `scored at the close of ${asOf ?? "–"} · position top 10 by margin of pass, swing top 10 by relative strength`;
+  $("tw-foot").textContent = d.footer;
+  for (const [w, key] of [["position", "tw_position"], ["swing", "tw_swing"]]) {
+    const h = $("tw-h-" + w);
+    if (!h.querySelector("button.info")) h.append(w === "position" ? infoBtn("tw_position", "Position window") : infoBtn("tw_swing", "Swing window"));
+  }
+}
+async function loadJournal() {
+  const t = $("journal");
+  let d;
+  try { d = await api("/api/journal"); } catch (e) { fail(t.tBodies[0], e); return; }
+  const p = (x) => x === null || x === undefined ? "–" : (x >= 0 ? "+" : "") + (100 * x).toFixed(1) + "%";
+  fillTable(t, [
+    ["#", (r) => String(r.id)], ["ticker", (r) => r.ticker, true], ["window", (r) => r.window, true],
+    ["entry", (r) => `${r.entry_date} @ ${fmt(r.entry_price, 2)}`, true],
+    ["last / exit", (r) => r.status === "closed" ? `${r.exit_date} @ ${fmt(r.exit_price, 2)}` : fmt(r.last_price, 2)],
+    ["P&L", (r) => p(r.pnl_pct)], ["vs SPY", (r) => r.status === "closed" ? `SPY ${p(r.spy_pct)}` : "–"],
+    ["from peak", (r) => p(r.dd_from_peak)], ["days", (r) => String(r.days_held ?? "–")],
+    ["status", (r) => r.status === "closed" ? el("span", { class: "muted" }, "closed")
+      : r.status_now ? el("span", { class: "st-" + r.status_now.status, title: (r.status_history || []).map((h) => `${h.date} ${h.status}`).join("\n") },
+                          r.status_now.status, r.status_now.reasons.length ? ": " + r.status_now.reasons.join("; ") : "")
+      : "pending first daily check", true],
+    ["notes", (r) => r.notes || "", true],
+    ["", (r) => r.status === "open" ? el("button", { on: ["click", async () => {
+      const price = prompt(`Exit price for ${r.ticker}`, r.last_price ?? "");
+      if (price === null) return;
+      try { await apiSend("POST", `/api/journal/${r.id}/close`, { exit_price: price || null }); loadJournal(); } catch (e) { alert(e.message); }
+    }] }, "close trade") : ""],
+  ], d.trades, "no trades marked yet: use 'mark as traded' on a window row");
+  $("jn-foot").replaceChildren("Status by fixed rules, checked daily ", infoBtn("tw_journal", "journal status"),
+    ". Hover a status for its history. Marked trades are your forward record, not advice.");
+}
+
 async function loadTracker() {
   const t = $("tracker");
   let d;
@@ -745,7 +892,7 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadTrend(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
+  await Promise.all([loadGlossary(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();
