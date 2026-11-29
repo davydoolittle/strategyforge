@@ -182,6 +182,21 @@ def tracker_panel(conn):
     return out
 
 
+def company_names(conn, tickers):
+    """{ticker: name}: today's S&P 100 list first (the name the Tracker shows),
+    then the SEC's registered name, then Alpaca's listing name."""
+    out = {}
+    for table, col in (("sp100_members", "symbol"), ("fund_companies", "symbol"), ("tradable_assets", "symbol")):
+        if not has_table(conn, table):
+            continue
+        for t in tickers:
+            if t not in out:
+                r = conn.execute(f"SELECT name FROM {table} WHERE {col}=?", (t,)).fetchone()
+                if r and r[0]:
+                    out[t] = r[0]
+    return out
+
+
 WINDOWS_FOOTER = ("Screens rank by stated rules; nothing here is a validated signal. "
                   "Baskets and marked trades are the forward record.")
 
@@ -211,6 +226,9 @@ def windows_panel(conn):
                 basket = {**st, "label": TW.BASKET_LABEL.format(inception=st["inception"]),
                           "curve": [{"date": d, "nav": n, "spy": sp} for d, n, sp in navs],
                           "holdings": json.loads(rebals[-1][2]) if rebals else []}
+        names = company_names(conn, [r["ticker"] for r in listed + near + grey])
+        for r in listed + near + grey:
+            r["name"] = names.get(r["ticker"])
         out["windows"][w] = {"as_of": as_of, "listed": listed, "near_misses": near, "grey": grey,
                              "sector_warning": TW.sector_warning(rows, w), "basket": basket}
     return out
@@ -218,7 +236,11 @@ def windows_panel(conn):
 
 def journal_panel(conn):
     import journal as JN
-    return {"trades": JN.panel(conn)}
+    trades = JN.panel(conn)
+    names = company_names(conn, [t["ticker"] for t in trades])
+    for t in trades:
+        t["name"] = names.get(t["ticker"])
+    return {"trades": trades}
 
 
 def last_close(db_path, ticker):

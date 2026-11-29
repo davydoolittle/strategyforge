@@ -60,6 +60,17 @@ class TestWindowsPanel(unittest.TestCase):
         self.assertEqual(w["basket"]["label"], "paper basket, forward record from 2026-11-27; not a validated strategy")
         self.assertAlmostEqual(w["basket"]["return"], 0.01)
 
+    def test_company_names_under_tickers(self):
+        conn = db()
+        conn.execute("CREATE TABLE sp100_members (symbol TEXT, name TEXT)")
+        conn.execute("INSERT INTO sp100_members VALUES ('AAA', 'Aaa Corp')")
+        conn.execute("CREATE TABLE tradable_assets (symbol TEXT, name TEXT)")
+        conn.executemany("INSERT INTO tradable_assets VALUES (?, ?)", [("AAA", "AAA LISTING NAME"), ("BBB", "Bbb Inc")])
+        w = web.windows_panel(conn)["windows"]["position"]
+        self.assertEqual(w["listed"][0]["name"], "Aaa Corp")                  # the S&P 100 name wins
+        self.assertEqual(w["near_misses"][0]["name"], "Bbb Inc")              # then the listing name
+        self.assertIsNone(w["grey"][0]["name"])                               # unknown: no name, no error
+
     def test_no_trade_calls(self):
         p = web.windows_panel(db())
         for s in strings(p):

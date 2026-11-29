@@ -673,7 +673,7 @@ function windowTable(w, d) {
     el("th", {}, "earnings", infoBtn("tw_earnings", "earnings flag")), el("th", {}, "")));
   const body = [];
   for (const r of d.listed) {
-    body.push(el("tr", {}, el("td", {}, String(r.rank)), el("td", { class: "l" }, el("b", {}, r.ticker)),
+    body.push(el("tr", {}, el("td", {}, String(r.rank)), el("td", { class: "l" }, el("b", {}, r.ticker), el("span", { class: "pct" }, r.name || "")),
       el("td", { class: "l" }, ...codes.map((c) => el("span", { title: `${c}: ${r.rules[c].text}. ${r.rules[c].note}` },
         `${c} ${fmtRule(c, r.rules[c].value)} ✓ `))),
       el("td", { class: "l" }, r.removal ? ruleCell(r.removal, r.rules[r.removal]) : "–"),
@@ -682,14 +682,14 @@ function windowTable(w, d) {
       el("td", {}, el("button", { on: ["click", () => markTraded(r.ticker, w, r.close)] }, "mark as traded"))));
   }
   for (const r of d.near_misses || []) {
-    body.push(el("tr", { class: "grey" }, el("td", {}, "near"), el("td", { class: "l" }, r.ticker),
+    body.push(el("tr", { class: "grey" }, el("td", {}, "near"), el("td", { class: "l" }, r.ticker, el("span", { class: "pct" }, r.name || "")),
       el("td", { class: "l" }, `4 of 5; fails ${r.failed.join(", ")}`, infoBtn("tw_near_miss", "near-miss")),
       el("td", { class: "l" }, ...r.failed.map((c) => el("div", {}, ruleCell(c, r.rules[c])))),
       ...(w === "swing" ? [el("td", {}, "")] : []), el("td", {}, ""),
       el("td", {}, el("button", { on: ["click", () => markTraded(r.ticker, w, r.close)] }, "mark as traded"))));
   }
   for (const r of d.grey || []) {
-    body.push(el("tr", { class: "grey" }, el("td", {}, "–"), el("td", { class: "l" }, r.ticker),
+    body.push(el("tr", { class: "grey" }, el("td", {}, "–"), el("td", { class: "l" }, r.ticker, el("span", { class: "pct" }, r.name || "")),
       el("td", { class: "l", colspan: 2 }, r.excluded), ...(w === "swing" ? [el("td", {}, "")] : []), el("td", {}, ""), el("td", {}, "")));
   }
   if (!body.length) body.push(el("tr", {}, el("td", { class: "l empty", colspan: 7 }, "no name meets all five rules today")));
@@ -732,7 +732,8 @@ async function loadJournal() {
   try { d = await api("/api/journal"); } catch (e) { fail(t.tBodies[0], e); return; }
   const p = (x) => x === null || x === undefined ? "–" : (x >= 0 ? "+" : "") + (100 * x).toFixed(1) + "%";
   fillTable(t, [
-    ["#", (r) => String(r.id)], ["ticker", (r) => r.ticker, true], ["window", (r) => r.window, true],
+    ["#", (r) => String(r.id)], ["ticker", (r) => el("span", {}, el("b", {}, r.ticker), el("span", { class: "pct" }, r.name || "")), true],
+    ["window", (r) => r.window, true],
     ["entry", (r) => `${r.entry_date} @ ${fmt(r.entry_price, 2)}`, true],
     ["last / exit", (r) => r.status === "closed" ? `${r.exit_date} @ ${fmt(r.exit_price, 2)}` : fmt(r.last_price, 2)],
     ["P&L", (r) => p(r.pnl_pct)], ["vs SPY", (r) => r.status === "closed" ? `SPY ${p(r.spy_pct)}` : "–"],
