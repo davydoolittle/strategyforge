@@ -48,7 +48,10 @@ BATCH_ROWS = 100
 VIX_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
 FRED_SERIES = {"t10y2y": "T10Y2Y", "hy_oas": "BAMLH0A0HYM2", "sahm": "SAHMREALTIME",
-               "fedfunds": "FEDFUNDS"}
+               "fedfunds": "FEDFUNDS",
+               # P7.11 crash-risk panel
+               "neworder": "NEWORDER", "dcpf3m": "DCPF3M", "dtb3": "DTB3", "sofr": "SOFR", "effr": "EFFR",
+               "stlfsi4": "STLFSI4"}
 FRED_GAP_S = 2.0                       # FRED's robots.txt asks for a 2 s crawl delay
 PC_ARCHIVE = "https://cdn.cboe.com/resources/options/volume_and_call_put_ratios/equitypc.csv"
 PC_DAILY = "https://cdn.cboe.com/data/us/options/market_statistics/daily/{d}_daily_options"
@@ -328,6 +331,16 @@ def refresh(conn, cache_dir=None):
         derived = derive_spy(spy_closes(conn))
         return ", ".join(f"{k} {replace_series(conn, k, v)}" for k, v in derived.items())
     step("spy", spy)
+
+    def rsp():                                   # P7.11 breadth: RSP's Alpaca bars, refreshed daily
+        equities.ensure_tables(conn)
+        conn.execute("INSERT OR IGNORE INTO instruments (symbol, asset_class, tick_size, session)"
+                     " VALUES ('RSP', 'etf', ?, ?)", (equities.TICK_SIZE, equities.SESSION))
+        conn.commit()
+        done = equities.backfill(conn, equities.load_credentials(), symbols={"RSP"}, fetch=equities.fetch_bars,
+                                 exchange=equities.fetch_exchange, source="alpaca")
+        return f"{len(done)} refreshed"
+    step("rsp", rsp)
     return failed
 
 
@@ -339,6 +352,8 @@ def main_cli():
     failed = refresh(conn) if args.refresh else {}
     import regime_equity
     print(regime_equity.run(conn))
+    import crash_risk
+    print(crash_risk.run(conn))
     if failed:
         print("Read: skipped, not substituted: " + "; ".join(f"{k} ({v})" for k, v in failed.items()))
         raise SystemExit(1)
