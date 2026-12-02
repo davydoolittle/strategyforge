@@ -157,6 +157,16 @@ class TestBaskets(unittest.TestCase):
         self.assertEqual(st["rebalances"], 2)
         self.assertEqual(st["hit_rate"], 0.5)                          # A +10% (still held), B flat: not a hit
 
+    def test_no_rebalance_on_a_day_without_stock_prices(self):
+        import sqlite3 as _sq
+        cal = days("2026-11-27", 2)                                    # Fri 27, Mon 30 Nov
+        lists = {"2026-11-27": ["A"], "2026-11-30": ["A"]}
+        prices = {"A": {d: (10.0, 10.0) for d in cal}}
+        spy = {"2026-11-27": 100.0, "2026-11-30": 101.0, "2026-12-01": 102.0}   # SPY a day ahead
+        navs, rebals, _ = TW.simulate_basket(sorted({d for p in prices.values() for d in p}), lists, prices, spy, "position")
+        self.assertEqual([n[0] for n in navs], cal)                    # 1 Dec not a basket day yet
+        self.assertEqual(rebals, [])                                   # December's rebalance waits for its bars
+
     def test_empty_list_holds_cash(self):
         cal = days("2026-11-27", 6)
         navs, rebals, _ = TW.simulate_basket(cal, {"2026-11-27": []}, {}, {d: 1.0 for d in cal}, "swing")

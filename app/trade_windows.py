@@ -318,18 +318,22 @@ def universe(conn):
     return [(s, *have[s]) for s in tracker.tracked(conn) if s in have]
 
 
-def score(conn, today=None):
-    """Score every name as of the latest completed close; returns the rows."""
-    today = today or datetime.now(timezone.utc).date()
-    spy = bars(conn, "SPY")
+def score(conn, today=None, as_of=None):
+    """Score every name as of a close (default: the latest); returns the rows.
+    as_of cuts bars to that date and facts to those filed by then, so a missed
+    close can be scored later exactly as it would have been on the day. (The
+    universe is today's tracked list; a name added since is scored too.)"""
+    today = date.fromisoformat(as_of) if as_of else (today or datetime.now(timezone.utc).date())
+    cut = as_of or "9999"
+    spy = [x for x in bars(conn, "SPY") if x[0] <= cut]
     names = []
     for sym, cik, sic in universe(conn):
-        b = bars(conn, sym)
+        b = [x for x in bars(conn, sym) if x[0] <= cut]
         if len(b) < 260:
             continue
         i = len(b) - 1
         p, p0 = price_state(b, i, spy), price_state(b, i - COMPARE_SESSIONS, spy)
-        fd = filings(conn, cik)
+        fd = [d for d in filings(conn, cik) if d <= cut]
         last_filed = fd[-1] if fd else None
         f = fund_state(conn, cik, b[i][0], p["close"], b, sym) if p else None
         prior_day = (date.fromisoformat(last_filed) - timedelta(days=1)).isoformat() if last_filed else None
@@ -538,6 +542,7 @@ def simulate_basket(cal, lists, prices, spy, window):
     cash, qty, entry = 1.0, {}, {}              # entry: ticker -> (start date, entry price)
     navs, rebals, periods = [], [], []
     spy0 = spy.get(inception)
+    spy_last = spy0
     for d in days:
         if d in rb:
             src = max((a for a in closes if a < d), default=None)
@@ -556,7 +561,9 @@ def simulate_basket(cal, lists, prices, spy, window):
             cash = value - sum(q * price(t, d, 0) for t, q in qty.items())
             rebals.append((d, src, sorted(new_w), traded / 2))
         nav = cash + sum(q * price(t, d, 1) for t, q in qty.items())
-        spy_nav = spy[d] / spy0 if spy0 and spy.get(d) else None
+        if spy.get(d):
+            spy_last = spy[d]
+        spy_nav = spy_last / spy0 if spy0 and spy_last else None
         navs.append((d, nav, spy_nav, sorted(qty)))
     for t, (start, px0) in entry.items():
         periods.append((t, start, None, last[t] / px0 - 1 if last.get(t) else None))
@@ -590,7 +597,9 @@ def run_baskets(conn, log=print):
             continue
         tickers = sorted({t for v in lists.values() for t in v})
         prices = {t: {x[0]: (x[1], x[4]) for x in bars(conn, t)} for t in tickers}
-        cal = sorted(set(spy) | {d for p in prices.values() for d in p})
+        # the stocks' own sessions only: SPY's bars can run a day ahead of the
+        # stocks', and a rebalance must not happen on a day with no stock prices
+        cal = sorted({d for p in prices.values() for d in p})
         navs, rebals, periods = simulate_basket(cal, lists, prices, spy, window)     # compute first
         conn.execute("DELETE FROM tw_basket_nav WHERE window=?", (window,))
         conn.execute("DELETE FROM tw_basket_rebal WHERE window=?", (window,))
@@ -609,7 +618,30 @@ def run_baskets(conn, log=print):
     return out
 
 
+def missing_closes(conn):
+    """SPY sessions after the last stored close and up to the newest bar."""
+    ensure_tables(conn)
+    last = conn.execute("SELECT MAX(as_of) FROM tw_scores").fetchone()[0]
+    if not last:
+        return []
+    return [x[0] for x in bars(conn, "SPY") if x[0] > last]
+
+
+def backfill(conn, log=print):
+    """Score each close the job missed (e.g. before a collector rebuild), oldest first."""
+    done = []
+    for d in missing_closes(conn):
+        as_of, rows = score(conn, as_of=d)
+        if as_of == d:
+            store(conn, as_of, rows)
+            done.append(d)
+            log(f"backfilled close {d}: position {[r['ticker'] for r in rows if r['window'] == 'position' and r.get('rank')]},"
+                f" swing {[r['ticker'] for r in rows if r['window'] == 'swing' and r.get('rank')]}")
+    return done
+
+
 def run(conn, today=None, log=print):
+    backfill(conn, log)                         # any close missed since the last run, scored as of that day
     as_of, rows = score(conn, today)
     if not as_of:
         log("trade windows: no scorable names")
@@ -631,4 +663,4 @@ def run(conn, today=None, log=print):
 
 if __name__ == "__main__":
     import main
-    run(sqlite3.connect(main.DB_PATH, timeout=main.DB_TIMEOUT_S))
+    run(sqlite3.connect(main.DB_PATH, timeout=main.DB_TIMEOUT_S))      # backfills missed closes first
