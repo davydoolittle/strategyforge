@@ -743,11 +743,16 @@ async function loadJournal() {
                           r.status_now.status, r.status_now.reasons.length ? ": " + r.status_now.reasons.join("; ") : "")
       : "pending first daily check", true],
     ["notes", (r) => r.notes || "", true],
-    ["", (r) => r.status === "open" ? el("button", { on: ["click", async () => {
-      const price = prompt(`Exit price for ${r.ticker}`, r.last_price ?? "");
-      if (price === null) return;
-      try { await apiSend("POST", `/api/journal/${r.id}/close`, { exit_price: price || null }); loadJournal(); } catch (e) { alert(e.message); }
-    }] }, "close trade") : ""],
+    ["", (r) => el("span", {},
+      r.status === "open" ? el("button", { on: ["click", async () => {
+        const price = prompt(`Exit price for ${r.ticker}`, r.last_price ?? "");
+        if (price === null) return;
+        try { await apiSend("POST", `/api/journal/${r.id}/close`, { exit_price: price || null }); loadJournal(); } catch (e) { alert(e.message); }
+      }] }, "close trade") : "", " ",
+      el("button", { title: "remove an entry made by mistake", on: ["click", async () => {
+        if (!confirm(`Delete trade #${r.id} (${r.ticker}, ${r.window}, ${r.entry_date})? It disappears from the journal and every statistic.`)) return;
+        try { await apiSend("POST", `/api/journal/${r.id}/delete`); loadJournal(); } catch (e) { alert(e.message); }
+      }] }, "delete"))],
   ], d.trades, "no trades marked yet: use 'mark as traded' on a window row");
   $("jn-foot").replaceChildren("Status by fixed rules, checked daily ", infoBtn("tw_journal", "journal status"),
     ". Hover a status for its history. Marked trades are your forward record, not advice.");

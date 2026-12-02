@@ -37,6 +37,8 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
   POST /api/journal {"ticker","window","entry_price","entry_date","size","notes"}
                                       mark a trade (entry price defaults to the last close)
   POST /api/journal/<id>/close {"exit_price","exit_date"}   close it
+  POST /api/journal/<id>/delete       hide a mistaken entry (an UPDATE setting
+                                      deleted_at; the fence still refuses SQL DELETE)
                                       Both write through connect_watchlist(): an
                                       authorizer-fenced connection that can only
                                       insert into and update `watchlist`.
@@ -758,6 +760,10 @@ class Handler(BaseHTTPRequestHandler):
                              body.get("size"), body.get("notes"))
                 return {"id": tid}
             return self._watchlist_write(mark, table="trades_journal")
+        d = re.match(r"^/api/journal/(\d+)/delete$", path)
+        if d:
+            return self._watchlist_write(lambda conn, body: {"deleted": JN.delete(conn, d.group(1))},
+                                         table="trades_journal")
         m = re.match(r"^/api/journal/(\d+)/close$", path)
         if m:
             def close(conn, body):

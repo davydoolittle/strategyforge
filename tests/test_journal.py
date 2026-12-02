@@ -119,6 +119,32 @@ class TestStatus(unittest.TestCase):
             self.assertIsNone(TRADE_CALL.search(w))
 
 
+class TestDelete(unittest.TestCase):
+    def test_hidden_everywhere_but_kept(self):
+        conn = db()
+        a = JN.add(conn, "AAPL", "position", 200, "2026-11-30")
+        b = JN.add(conn, "AAPL", "position", 210, "2026-11-30")
+        JN.delete(conn, a)
+        self.assertEqual([t["id"] for t in JN.trades(conn)], [b])                 # the panel and reports read this
+        self.assertEqual([t["id"] for t in JN.trades(conn, include_closed=False)], [b])   # the daily status too
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM trades_journal").fetchone()[0], 2)   # row kept
+        with self.assertRaises(ValueError):
+            JN.delete(conn, a)                                                    # already hidden
+        with self.assertRaises(ValueError):
+            JN.close(conn, a, 220)                                                # a hidden trade cannot be closed
+        JN.restore(conn, a)
+        self.assertEqual([t["id"] for t in JN.trades(conn)], [a, b])
+
+    def test_old_table_without_the_column_still_reads(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE trades_journal (id INTEGER PRIMARY KEY, ticker TEXT, window TEXT, entry_date TEXT,"
+                     " entry_price REAL, size REAL, notes TEXT, exit_date TEXT, exit_price REAL, status TEXT,"
+                     " created_at TEXT)")
+        conn.execute("INSERT INTO trades_journal (ticker, window, entry_date, entry_price, status) VALUES"
+                     " ('AAPL', 'swing', '2026-11-30', 1.0, 'open')")
+        self.assertEqual(len(JN.trades(conn)), 1)
+
+
 class TestHttp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -160,6 +186,12 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(self.call("POST", f"/api/journal/{tid}/close", {"exit_price": 240})[0], 400)
         st, j = self.call("GET", "/api/journal")
         self.assertEqual(j["trades"][0]["status"], "closed")
+        self.assertEqual(self.call("POST", f"/api/journal/{tid}/delete", token=None)[0], 401)
+        self.assertEqual(self.call("POST", f"/api/journal/{tid}/delete"), (200, {"deleted": tid}))
+        self.assertEqual(self.call("GET", "/api/journal")[1]["trades"], [])
+        self.assertEqual(self.call("POST", f"/api/journal/{tid}/delete")[0], 400)   # nothing left to delete
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM trades_journal").fetchone()[0], 1)   # kept, hidden
 
     def test_fence_still_blocks_other_tables(self):
         conn = web.connect_watchlist(self.db)

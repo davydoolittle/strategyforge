@@ -21,6 +21,8 @@ tracker job (status). CLI:
   python journal.py list
   python journal.py add AAPL swing --price 200 --notes "..."
   python journal.py close 3 --price 210
+  python journal.py delete 3          # hide a mistaken entry (the row is kept)
+  python journal.py restore 3
 """
 
 import argparse
@@ -39,6 +41,8 @@ def ensure_tables(conn):
         entry_date TEXT NOT NULL, entry_price REAL NOT NULL CHECK (entry_price > 0), size REAL, notes TEXT,
         exit_date TEXT, exit_price REAL, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
         created_at TEXT)""")
+    if "deleted_at" not in {r[1] for r in conn.execute("PRAGMA table_info(trades_journal)")}:
+        conn.execute("ALTER TABLE trades_journal ADD COLUMN deleted_at TEXT")    # a hidden mistake keeps its row
     conn.execute("""CREATE TABLE IF NOT EXISTS journal_status (
         trade_id INTEGER NOT NULL, date TEXT NOT NULL, status TEXT, reasons TEXT,
         PRIMARY KEY (trade_id, date))""")
@@ -86,8 +90,28 @@ def add(conn, ticker, window, entry_price, entry_date=None, size=None, notes=Non
     return cur.lastrowid
 
 
+def delete(conn, trade_id):
+    """Hide a trade entered by mistake: it leaves the journal panel, the daily
+    status and every report, but its row stays (deleted_at set), so nothing is
+    erased and it can be restored. Rows are never removed with SQL DELETE."""
+    r = conn.execute("SELECT id FROM trades_journal WHERE id=? AND deleted_at IS NULL", (int(trade_id),)).fetchone()
+    if not r:
+        raise ValueError(f"no trade #{trade_id} to delete")
+    conn.execute("UPDATE trades_journal SET deleted_at=? WHERE id=?",
+                 (datetime.now(timezone.utc).isoformat(timespec="seconds"), int(trade_id)))
+    conn.commit()
+    return int(trade_id)
+
+
+def restore(conn, trade_id):
+    conn.execute("UPDATE trades_journal SET deleted_at=NULL WHERE id=?", (int(trade_id),))
+    conn.commit()
+    return int(trade_id)
+
+
 def close(conn, trade_id, exit_price, exit_date=None):
-    r = conn.execute("SELECT entry_date, status FROM trades_journal WHERE id=?", (int(trade_id),)).fetchone()
+    r = conn.execute("SELECT entry_date, status FROM trades_journal WHERE id=? AND deleted_at IS NULL",
+                     (int(trade_id),)).fetchone()
     if not r:
         raise ValueError(f"no trade #{trade_id}")
     if r[1] != "open":
@@ -182,11 +206,20 @@ def latest_score(conn, ticker, window):
     return json.loads(r[0]) if r else None
 
 
-def trades(conn, include_closed=True):
-    ensure_tables(conn)
+def trades(conn, include_closed=True, include_deleted=False):
+    """Journal rows, oldest first; deleted (hidden) rows only if asked for.
+    Works on a read-only connection and on a table from before deleted_at."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='trades_journal'").fetchone():
+        return []
+    have = {r[1] for r in conn.execute("PRAGMA table_info(trades_journal)")}
     cols = ("id", "ticker", "window", "entry_date", "entry_price", "size", "notes", "exit_date", "exit_price",
             "status", "created_at")
-    q = "SELECT " + ", ".join(cols) + " FROM trades_journal" + ("" if include_closed else " WHERE status='open'")
+    where = []
+    if not include_closed:
+        where.append("status='open'")
+    if "deleted_at" in have and not include_deleted:
+        where.append("deleted_at IS NULL")
+    q = "SELECT " + ", ".join(cols) + " FROM trades_journal" + (" WHERE " + " AND ".join(where) if where else "")
     return [dict(zip(cols, r)) for r in conn.execute(q + " ORDER BY id")]
 
 
@@ -243,6 +276,8 @@ def main_cli(argv=None):
     c.add_argument("id", type=int)
     c.add_argument("--price", required=True)
     c.add_argument("--date")
+    for name in ("delete", "restore"):
+        sub.add_parser(name).add_argument("id", type=int)
     args = ap.parse_args(argv)
     conn = sqlite3.connect(main.DB_PATH, timeout=main.DB_TIMEOUT_S)
     ensure_tables(conn)
@@ -250,6 +285,10 @@ def main_cli(argv=None):
         print(f"trade #{add(conn, args.ticker, args.window, args.price, args.date, args.size, args.notes)} recorded")
     elif args.cmd == "close":
         print(f"trade #{close(conn, args.id, args.price, args.date)} closed")
+    elif args.cmd == "delete":
+        print(f"trade #{delete(conn, args.id)} hidden from the journal (row kept; 'restore' brings it back)")
+    elif args.cmd == "restore":
+        print(f"trade #{restore(conn, args.id)} restored")
     for t in trades(conn):
         print(t)
     return 0
