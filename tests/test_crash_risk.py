@@ -100,5 +100,71 @@ class TestBreadth(unittest.TestCase):
         self.assertAlmostEqual(b[-1][1], -6.0)                                # (47/100)/(50/100) - 1
 
 
+class TestComposite(unittest.TestCase):
+    def test_labels(self):
+        self.assertEqual([C.label(x) for x in (34.9, 35.0, 49.9, 50.0, 65.0, 65.1)],
+                         ["normal", "elevated", "elevated", "stress", "stress", "crisis range"])
+
+    def test_weighted_mean_needs_seven(self):
+        later = date(2026, 6, 1)                                       # the day scored
+
+        def obs(k, v):                                                 # published exactly on that day
+            return [(later - timedelta(days=C.INDICATORS[k][6]), v)]
+        vals = {"t10y2y": 0.25, "cape": 27.0, "breadth": -2.5, "hy_oas": 4.25, "funding": 0.25,
+                "stlfsi4": 0.5, "vix": 23.0, "sahm": 0.40}             # each at its yellow mid-point = 50 points
+        data = {k: obs(k, v) for k, v in vals.items()}
+        data["neworder"] = []
+        specs = {k: C.spec(k, data[k] if k == "neworder" else None) for k in C.ORDER}
+
+        def comp():
+            pubs = {k: [C.usable(k, d) for d, _ in data[k]] for k in C.ORDER}
+            return C.composite_on(data, later, specs, pubs)
+        sc, pts, missing = comp()
+        self.assertEqual(missing, ["neworder"])
+        self.assertAlmostEqual(sc, 50.0)
+        data["vix"] = obs("vix", 60.0)                                 # a 1x indicator to 100
+        sc_vix = comp()[0]
+        data["vix"] = obs("vix", 23.0)
+        data["stlfsi4"] = obs("stlfsi4", 5.0)                          # a 2x indicator to 100
+        sc_st = comp()[0]
+        self.assertAlmostEqual(sc_vix, 50 + 50 / 12)                   # weights 4x2 + 5x1 = 13; 12 without neworder
+        self.assertAlmostEqual(sc_st, 50 + 100 / 12)
+        data["cape"], data["breadth"] = [], []                         # 6 of 9: no composite
+        self.assertIsNone(comp()[0])
+        data["cape"] = obs("cape", 27.0)
+        data["vix"] = [(later - timedelta(days=11), 23.0)]             # too old: missing
+        self.assertIsNone(comp()[0])
+
+
+class TestCalibration(unittest.TestCase):
+    def test_alarms_rearm_and_classes(self):
+        d0 = date(2001, 1, 1)
+        days = [d0 + timedelta(days=i) for i in range(800)]
+        scores = [40.0] * 800
+        for i in range(100, 110):
+            scores[i] = 70.0                                           # first episode
+        scores[120] = 70.0                                             # too soon: same episode
+        for i in range(300, 305):
+            scores[i] = 70.0                                           # a new episode
+        hist = [(d, s, C.label(s), [], {}) for d, s in zip(days, scores)]
+        spy = [(d, 100.0 if i < 150 else 70.0) for i, d in enumerate(days)]   # a 30% fall after the first
+        al = C.alarms(hist, spy, 65)
+        self.assertEqual([a["date"] for a in al], [days[100].isoformat(), days[300].isoformat()])
+        self.assertEqual(al[0]["class"], "hit")
+        self.assertAlmostEqual(al[0]["drawdown_12m"], 0.30)
+        self.assertEqual(al[1]["class"], "false alarm")                # flat afterwards
+        self.assertAlmostEqual(al[0]["already_down"], 0.0)
+        self.assertAlmostEqual(al[1]["already_down"], 0.30)            # alarm came after the fall
+        late = C.alarms(hist[:700] + [(days[700], 70.0, "crisis range", [], {})] + hist[701:], spy, 65)
+        self.assertEqual(late[-1]["class"], "pending")                 # under 12 months of data after
+
+    def test_peaks_per_window(self):
+        hist = [(date(2008, 11, 1), 60.0, "stress", ["hy_oas"], {}), (date(2008, 12, 4), 72.0, "crisis range", [], {}),
+                (date(2010, 1, 1), 90.0, "crisis range", [], {})]
+        p = {x["window"]: x for x in C.peaks(hist)}
+        self.assertEqual((p["2008 crisis"]["date"], p["2008 crisis"]["peak"]), ("2008-12-04", 72.0))
+        self.assertIsNone(p["2022 bear market"]["peak"])
+
+
 if __name__ == "__main__":
     unittest.main()

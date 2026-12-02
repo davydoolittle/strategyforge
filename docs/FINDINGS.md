@@ -6,6 +6,72 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F26. Crash-risk composite: what it would have said
+
+*2026-12-02. P7.11 (3)+(4), owner's spec; dashboard context, not a test and not
+a trading rule. Computed by `app/crash_risk.py` from the stored series, on every
+trading day 1997-01-02 to 2026-12-01 (7,550 days) where at least 7 of the 9
+indicators were published by that day (fixed release lags for monthly and weekly
+series). Weights (2x HY spread, STLFSI4, yield curve, Sahm; 1x the rest),
+zones and point anchors are conventions, not fitted. Nothing was tuned to these
+results.*
+
+**Missing series.** The HY spread (BAMLH0A0HYM2) exists here only from 2023-12
+(FRED's licence), so it is missing from every crash below; breadth (RSP/SPY)
+starts in 2016, so 2000-02 and 2008 also run without it. Days with 7 of 9:
+4,928 (4,898 of them without breadth and HY), 8 of 9: 1,870, all 9: 752.
+
+Composite peak in each crash window:
+
+| window | peak | date | missing that day |
+|---|---|---|---|
+| 2000-03 to 2002-10 | 60.3 | 2001-10-02 | breadth, HY spread |
+| 2007-10 to 2009-03 | 72.5 | 2008-12-04 | breadth, HY spread |
+| 2020-02 to 2020-04 | 64.8 | 2020-04-01 | HY spread |
+| 2022-01 to 2022-10 | 42.3 | 2022-07-13 | HY spread |
+
+Alarms: each first crossing above the level after at least 63 sessions without
+one (a convention), with the S&P 500's (SPY) worst fall in the next 12 months.
+Hit >= 20%, partial 10-20%, false alarm < 10%. "Already down" is SPY below its
+prior 12-month high on the alarm day (information beside the class).
+
+| level | date | score | next 12 months, max fall | class | already down |
+|---|---|---|---|---|---|
+| 65 | 2008-10-06 | 65.0 | 34.4% | hit | 31.7% |
+| 65 | 2020-05-11 | 65.5 | 9.4% | false alarm | 13.0% |
+| 50 | 1998-08-28 | 52.5 | 9.7% | false alarm | 12.8% |
+| 50 | 2000-04-05 | 50.2 | 27.0% | hit | 2.8% |
+| 50 | 2000-10-23 | 50.1 | 31.5% | hit | 8.0% |
+| 50 | 2007-11-16 | 50.9 | 43.6% | hit | 6.8% |
+| 50 | 2020-03-06 | 51.8 | 24.6% | hit | 12.1% |
+
+Time by label: normal 55%, elevated 31%, stress 13%, crisis range 1.5%.
+Today (2026-12-01): 29, normal.
+
+**What the numbers show.**
+
+- **Above 65 is rare and late.** It happened twice in 30 years. The one hit
+  (October 2008) came a year after the top, with the market already down 32%;
+  the other came in May 2020, after the bottom, driven by the Sahm rule, which
+  peaks once unemployment has already risen. As a crash warning, 65 says what
+  has happened, not what will.
+- **Above 50 has the better record: 4 hits of 5.** Three came early in a fall
+  (2000-04 at 2.8% down, 2000-10, 2007-11 at 6.8%) and the 1998 one missed the
+  10% line by 0.3 points. Five alarms are far too few to estimate a hit rate
+  with any confidence, and three of the hits fall in two bear markets.
+- **2022 never reached 50.** A 25% fall driven by rates and valuations, with no
+  credit or funding stress and no rise in unemployment, peaked at 42. Without
+  the HY spread the meter leans on the yield curve, VIX and funding.
+- **The crash peaks span 42 to 72**, so the dashboard's "range reached in past
+  crashes" starts at 42.3, inside "elevated". That range was computed, not
+  chosen, and it rests on four episodes.
+
+**What this licenses.** Context on the dashboard, with this table in the
+composite's explanation. It is not a timing signal: no registration, no
+strategy reads it, and V2_PROMPT 9 still holds (market context is never an
+entry signal). A test of it as a rule would need its own registration, and
+these 30 years are now spent as its in-sample record.
+
 ## F25. Treasury month-end rule against buy-and-hold: FAIL as registered; it earned more with far less risk, but the difference from holding cannot be told from luck
 
 *2026-11-27. P10.4, V2_PROMPT 8d, registered and approved as written before the

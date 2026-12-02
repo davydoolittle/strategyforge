@@ -58,6 +58,8 @@ UNINVERT_DAYS = 90
 def ensure_tables(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS crash_composite (
         date TEXT PRIMARY KEY, score REAL, label TEXT, n_series INTEGER, missing TEXT, points TEXT)""")
+    conn.execute("CREATE TABLE IF NOT EXISTS crash_calibration (id INTEGER PRIMARY KEY CHECK (id = 1),"
+                 " computed_on TEXT, json TEXT)")
     conn.commit()
 
 
@@ -198,10 +200,157 @@ def gauges(conn, day=None, data=None):
     return out
 
 
+# ---------------------------------------------------------- composite ---
+#
+# Each indicator's points (0-100, above) weighted 2x for hy_oas, stlfsi4,
+# t10y2y and sahm, 1x for the rest; the weighted mean over the indicators
+# published on that day, on every trading day where at least 7 of the 9 are.
+
+MIN_SERIES = 7
+LABELS = ((35, "normal"), (50, "elevated"), (65, "stress"))
+CRASHES = (("2000-03-01", "2002-10-31", "2000-02 bust"), ("2007-10-01", "2009-03-31", "2008 crisis"),
+           ("2020-02-01", "2020-04-30", "2020 Covid crash"), ("2022-01-01", "2022-10-31", "2022 bear market"))
+ALARMS = (65, 50)
+REARM_SESSIONS = 63          # a new alarm only after 3 months without one (convention)
+DD_SESSIONS = 252            # drawdown measured over the following 12 months
+HIT, PARTIAL = 0.20, 0.10
+FOOTER = ("Weights and thresholds are conventions, not fitted; see the alarm table for how often this meter has "
+          "been right.")
+
+
+def label(score):
+    for edge, name in LABELS:
+        if score < edge or (name == "stress" and score <= edge):
+            return name
+    return "crisis range"
+
+
+def composite_on(data, day, specs, pubs):
+    pts, missing = {}, []
+    for k in ORDER:
+        hist = data[k]
+        kk = bisect_right(pubs[k], day) - 1
+        if kk < 0 or (day - pubs[k][kk]).days > INDICATORS[k][7]:
+            missing.append(k)
+            continue
+        p = points(k, hist[kk][1], specs[k])
+        if p is None:
+            missing.append(k)
+        else:
+            pts[k] = p
+    if len(pts) < MIN_SERIES:
+        return None, pts, missing
+    w = sum(INDICATORS[k][5] for k in pts)
+    return sum(INDICATORS[k][5] * p for k, p in pts.items()) / w, pts, missing
+
+
+def history(conn, data=None):
+    """[(day, score, label, missing, points)] on every trading day (VIX's
+    calendar) with at least MIN_SERIES indicators published."""
+    data = data or raw(conn)
+    specs = {k: spec(k, data[k] if k == "neworder" else None) for k in ORDER}
+    pubs = {k: [usable(k, d) for d, _ in data[k]] for k in ORDER}
+    out = []
+    for day, _ in data["vix"]:
+        sc, pts, missing = composite_on(data, day, specs, pubs)
+        if sc is not None:
+            out.append((day, sc, label(sc), missing, pts))
+    return out
+
+
+def store(conn, hist):
+    ensure_tables(conn)
+    rows = [(d.isoformat(), sc, lb, len(ORDER) - len(miss), json.dumps(miss), json.dumps({k: round(v, 2) for k, v in pts.items()}))
+            for d, sc, lb, miss, pts in hist]
+    conn.execute("DELETE FROM crash_composite")
+    for i in range(0, len(rows), 500):
+        conn.executemany("INSERT INTO crash_composite VALUES (?, ?, ?, ?, ?, ?)", rows[i:i + 500])
+        conn.commit()
+
+
+# -------------------------------------------------------- calibration ---
+
+def peaks(hist):
+    """The composite's highest value and its date inside each crash window."""
+    out = []
+    for a, b, name in CRASHES:
+        span = [(d, sc, miss) for d, sc, _, miss, _ in hist if a <= d.isoformat() <= b]
+        if not span:
+            out.append({"window": name, "from": a, "to": b, "peak": None})
+            continue
+        d, sc, miss = max(span, key=lambda x: x[1])
+        out.append({"window": name, "from": a, "to": b, "peak": sc, "date": d.isoformat(), "missing": miss})
+    return out
+
+
+def spy_closes(conn):
+    return [(M._day(t), c) for t, c in conn.execute(
+        "SELECT ts, close FROM candles WHERE pair='SPY' AND close > 0 ORDER BY ts")]
+
+
+def max_drawdown_after(spy, day, n=DD_SESSIONS):
+    """Worst peak-to-trough fall of SPY within the n sessions starting at day's
+    close; (drawdown, complete) where complete says n sessions exist."""
+    days = [d for d, _ in spy]
+    i = bisect_right(days, day) - 1
+    if i < 0:
+        return None, False
+    window = [c for _, c in spy[i:i + n + 1]]
+    peak, dd = window[0], 0.0
+    for c in window:
+        peak = max(peak, c)
+        dd = min(dd, c / peak - 1)
+    return -dd, len(window) > n
+
+
+def drawdown_before(spy, day, n=DD_SESSIONS):
+    """How far SPY already stood below its high of the previous n sessions at
+    day's close (information beside the forward classification)."""
+    days = [d for d, _ in spy]
+    i = bisect_right(days, day) - 1
+    if i < 0:
+        return None
+    w = [c for _, c in spy[max(0, i - n):i + 1]]
+    return 1 - w[-1] / max(w)
+
+
+def alarms(hist, spy, threshold):
+    """Each episode where the composite first crossed above the threshold after
+    at least REARM_SESSIONS sessions without an alarm, with SPY's drawdown."""
+    out, last_alarm_i, prev = [], None, None
+    for i, (d, sc, *_rest) in enumerate(hist):
+        above = sc > threshold
+        if above and (prev is None or prev <= threshold) and (last_alarm_i is None or i - last_alarm_i >= REARM_SESSIONS):
+            dd, complete = max_drawdown_after(spy, d)
+            kind = ("pending" if not complete else
+                    "hit" if dd >= HIT else "partial" if dd >= PARTIAL else "false alarm")
+            out.append({"date": d.isoformat(), "score": sc, "drawdown_12m": dd, "class": kind,
+                        "already_down": drawdown_before(spy, d), "missing": list(_rest[1])})
+        if above:
+            last_alarm_i = i
+        prev = sc
+    return out
+
+
+def calibration(conn, hist):
+    spy = spy_closes(conn)
+    return {"peaks": peaks(hist), "alarms": {str(t): alarms(hist, spy, t) for t in ALARMS},
+            "first_day": hist[0][0].isoformat() if hist else None}
+
+
 def run(conn):
-    g = gauges(conn)
+    data = raw(conn)
+    hist = history(conn, data)                     # compute first, then write
+    cal = calibration(conn, hist)
+    store(conn, hist)
+    conn.execute("INSERT OR REPLACE INTO crash_calibration VALUES (1, ?, ?)",
+                 (date.today().isoformat(), json.dumps(cal)))
+    conn.commit()
+    g = gauges(conn, data=data)
     zones = ", ".join(f"{x['key']} {x['zone'] or 'n/a'}" for x in g)
-    return f"crash risk: {zones}"
+    last = hist[-1] if hist else None
+    head = f"composite {last[1]:.0f}/100 ({last[2]}) on {last[0]}" if last else "composite: no day with 7 series"
+    return f"crash risk: {head}; {zones}"
 
 
 if __name__ == "__main__":
