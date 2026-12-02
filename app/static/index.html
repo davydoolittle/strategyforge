@@ -79,6 +79,26 @@
   .basket { margin-top: 8px; } .basket canvas { max-height: 160px; }
   .pct { display: block; font-size: 11px; color: var(--muted); }
   .trk-by { display: inline-block; margin: 1px 2px; }
+  .gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+  .gauge { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+  .gauge.green { border-left-color: var(--good); } .gauge.yellow { border-left-color: var(--warn); } .gauge.red { border-left-color: var(--bad); }
+  .gauge .t { font-size: 12px; font-weight: 600; min-height: 2.4em; }
+  .gauge svg { display: block; width: 100%; max-width: 170px; margin: 2px auto 0; }
+  .gauge .v { font-size: 20px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .gauge.green .v { color: var(--good); } .gauge.yellow .v { color: var(--warn); } .gauge.red .v { color: var(--bad); }
+  .gauge .meta { font-size: 11px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
+  .crbadge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--warn); color: var(--warn); margin-top: 3px; }
+  .meter { position: relative; margin: 18px 4px 6px; padding-top: 46px; }
+  .meter .bar { height: 16px; border-radius: 8px; background: linear-gradient(to right, #4caf7d 0%, #8fbf5a 25%, #d9a441 50%, #d4703f 70%, #b3263b 100%); }
+  .meter .ptr { position: absolute; top: 40px; width: 4px; height: 28px; margin-left: -2px; background: var(--text); border-radius: 2px; box-shadow: 0 0 0 2px var(--bg); }
+  .meter .score { position: absolute; top: 0; transform: translateX(-50%); font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .meter .bracket { position: absolute; top: 26px; height: 8px; border: 1px solid var(--muted); border-bottom: none; }
+  .meter .bracket span { position: absolute; right: 0; top: -15px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .meter .ticks { position: relative; height: 34px; }
+  .meter .tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; }
+  .meter .tick::before { content: ""; display: block; width: 1px; height: 7px; margin: 0 auto 1px; background: var(--muted); }
+  .meter .tick.lo { top: 16px; } .meter .tick.lo::before { height: 23px; margin-top: -16px; }
+  .meter .scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
   .trend-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
   .trend-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   .trend-card .state { font-size: 20px; font-weight: 700; margin: 2px 0; }
@@ -109,6 +129,12 @@
   </form>
 </header>
 <main>
+  <section class="wide crash-panel">
+    <h2 data-g="panel_crash">Systemic crash risk <small id="crash-meta">nine published stress indicators, context only (crash_risk.py)</small></h2>
+    <div id="crash" class="gauges"></div>
+    <div id="crash-meter"></div>
+    <div id="crash-foot" class="muted"></div>
+  </section>
   <section class="wide trend-strip">
     <h2 data-g="panel_trend">Market trend <small id="trend-meta">200-day rule, context only (market_trend.py)</small></h2>
     <div id="trend" class="trend-cards"></div>
@@ -824,6 +850,128 @@ async function loadAutopsy() {
   $("autopsy-foot").textContent = d.note;
 }
 
+// ---- P7.11 crash-risk panel (context only) ----
+const CR_NAME = { t10y2y: "yield curve", cape: "CAPE", breadth: "breadth", neworder: "capital goods orders",
+  hy_oas: "HY spread", funding: "funding spread", stlfsi4: "stress index", vix: "VIX", sahm: "Sahm rule" };
+const crNames = (keys) => keys.map((k) => CR_NAME[k] || k).join(", ");
+const CR_FMT = { t10y2y: 2, cape: 1, breadth: 1, neworder: 1, hy_oas: 2, funding: 2, stlfsi4: 2, vix: 1, sahm: 2 };
+function crFmt(g, v) {
+  if (v == null) return "–";
+  const d = CR_FMT[g.key] ?? 2, s = v.toFixed(d);
+  return (g.unit === "%" && v > 0 && ["t10y2y", "breadth", "neworder"].includes(g.key) ? "+" : "") + s + g.unit;
+}
+function crEdges(g) {
+  const [a, b] = g.edges;
+  if (a == null) return "";
+  const f = (x) => crFmt(g, x);
+  if (g.key === "sahm") return `green below ${f(a)} · red at ${f(b)} or more`;
+  return g.direction === "low_bad" ? `green above ${f(a)} · red below ${f(b)}`
+                                   : `green below ${f(a)} · red above ${f(b)}`;
+}
+function crDial(points, zone) {
+  const NS = "http://www.w3.org/2000/svg", cx = 80, cy = 78, r = 62;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 160 86");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", points == null ? "no reading" : `${Math.round(points)} of 100, ${zone}`);
+  const pt = (f, rr) => [cx - rr * Math.cos(Math.PI * f), cy - rr * Math.sin(Math.PI * f)];
+  const arc = (f0, f1, color, op) => {
+    const [x0, y0] = pt(f0, r), [x1, y1] = pt(f1, r), p = document.createElementNS(NS, "path");
+    p.setAttribute("d", `M${x0},${y0} A${r},${r} 0 0 1 ${x1},${y1}`);
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", color); p.setAttribute("stroke-width", "12");
+    p.setAttribute("opacity", op);
+    svg.append(p);
+  };
+  const css = getComputedStyle(document.documentElement);
+  const col = { green: css.getPropertyValue("--good"), yellow: css.getPropertyValue("--warn"), red: css.getPropertyValue("--bad") };
+  arc(0, 1 / 3 - 0.006, col.green, zone === "green" ? 1 : 0.3);
+  arc(1 / 3 + 0.006, 2 / 3 - 0.006, col.yellow, zone === "yellow" ? 1 : 0.3);
+  arc(2 / 3 + 0.006, 1, col.red, zone === "red" ? 1 : 0.3);
+  if (points != null) {
+    const [x, y] = pt(points / 100, r - 4), n = document.createElementNS(NS, "line"), c = document.createElementNS(NS, "circle");
+    n.setAttribute("x1", cx); n.setAttribute("y1", cy); n.setAttribute("x2", x); n.setAttribute("y2", y);
+    n.setAttribute("stroke", css.getPropertyValue("--text")); n.setAttribute("stroke-width", "3"); n.setAttribute("stroke-linecap", "round");
+    c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", "4"); c.setAttribute("fill", css.getPropertyValue("--text"));
+    svg.append(n, c);
+  }
+  return svg;
+}
+function crGauge(g) {
+  const meta = [el("div", {}, g.obs_date ? `as of ${g.obs_date}` +
+    (g.release_lag_days ? ` · counted from ${g.published} (${g.release_lag_days}-day release lag)` : "") : "no data")];
+  meta.push(el("div", {}, `${g.series_id} · weight ${g.weight}×`));
+  const e = crEdges(g);
+  if (e) meta.push(el("div", {}, e + (g.key === "neworder" ? " (its own 40th / 20th percentiles)" : "")));
+  if (g.key === "funding" && g.sofr_effr) meta.push(el("div", {}, `SOFR − EFFR ${g.sofr_effr.value.toFixed(2)}% (${g.sofr_effr.date})`));
+  if (g.stale) meta.push(el("div", { class: "err" }, "stale: left out of the score"));
+  const card = el("div", { class: "gauge " + (g.zone || "") },
+    el("div", { class: "t" }, g.title, infoBtn("cr_" + g.key, g.title)),
+    crDial(g.points, g.zone),
+    el("div", { class: "v" }, crFmt(g, g.value)),
+    el("div", { class: "meta" }, ...meta));
+  if (g.uninverted_90d) card.append(el("span", { class: "crbadge", title: "the 10y − 2y spread crossed from negative to positive in the last 90 days" }, "un-inverted within 90 days"));
+  return card;
+}
+function crAlarmTable(d) {
+  const wrap = el("div", {});
+  for (const lvl of Object.keys(d.alarms).sort((a, b) => b - a)) {
+    const rows = d.alarms[lvl];
+    wrap.append(el("h4", {}, `Every first crossing above ${lvl} (computed from the history)`));
+    const t = el("table", {}, el("thead", {}, el("tr", {}, ...["date", "score", "next 12 months: worst fall", "class", "already down"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, ...(rows.length ? rows.map((a) => el("tr", {},
+        el("td", {}, a.date), el("td", {}, a.score.toFixed(1)),
+        el("td", {}, a.drawdown_12m == null ? "–" : (100 * a.drawdown_12m).toFixed(1) + "%"),
+        el("td", { class: a.class === "hit" ? "" : "muted" }, a.class),
+        el("td", {}, a.already_down == null ? "–" : (100 * a.already_down).toFixed(1) + "%"))) :
+        [el("tr", {}, el("td", { colspan: 5 }, "never"))])));
+    wrap.append(el("div", { class: "scroll" }, t));
+  }
+  wrap.append(el("h4", {}, "Peak in each crash window"),
+    el("div", {}, ...d.peaks.map((p) => el("div", {}, `${p.window}: ${p.peak.toFixed(1)} on ${p.date}` +
+      (p.missing && p.missing.length ? ` (without ${crNames(p.missing)})` : "")))),
+    el("p", { class: "muted" }, "Hit: S&P 500 fell 20% or more in the next 12 months; partial 10–20%; false alarm under 10%. " +
+      "'Already down' is how far it stood below its prior 12-month high on the alarm day. " + d.gaps + ` Calibrated ${d.calibrated_on}; F26.`));
+  return wrap;
+}
+function crMeter(d) {
+  const c = d.composite;
+  if (!c) return el("div", { class: "empty" }, "composite not computed yet");
+  const pct = (x) => Math.max(0, Math.min(100, x)) + "%";
+  const m = el("div", { class: "meter" });
+  const info = el("button", { class: "info", title: "what is this?", on: ["click", async () => {
+    await showExplain("cr_composite", "Crash-risk composite");
+    const box = $("explain-pop"), close = box.querySelector("button:last-of-type");
+    if (EXPLAIN && EXPLAIN.cr_composite) box.insertBefore(crAlarmTable(d), close);
+  }] }, "i");
+  const scoreLeft = Math.max(10, Math.min(90, c.score));
+  m.append(el("div", { class: "score", style: `left:${scoreLeft}%` },
+    `Score: ${Math.round(c.score)}/100 — ${c.label}`, info));
+  if (d.crash_range_low != null) {
+    const b = el("div", { class: "bracket", style: `left:${pct(d.crash_range_low)};right:0` },
+      el("span", {}, "range reached in past crashes (computed)"));
+    m.append(b);
+  }
+  m.append(el("div", { class: "bar", role: "img", "aria-label": `composite ${Math.round(c.score)} of 100, ${c.label}` }),
+           el("div", { class: "ptr", style: `left:${pct(c.score)}` }));
+  const ticks = el("div", { class: "ticks" });
+  [...d.peaks].sort((a, b) => a.peak - b.peak).forEach((p, i, arr) => {
+    const close = i > 0 && p.peak - arr[i - 1].peak < 9;
+    ticks.append(el("div", { class: "tick" + (close && i % 2 ? " lo" : ""), style: `left:${pct(p.peak)}`, title: `${p.window}: peak ${p.peak.toFixed(1)} on ${p.date}` },
+      `${p.date.slice(0, 4)} · ${Math.round(p.peak)}`));
+  });
+  m.append(ticks, el("div", { class: "scale" }, ...[0, 35, 50, 65, 100].map((x) => el("span", {}, x))));
+  return el("div", {}, m, el("div", { class: "muted" },
+    `${c.date} · ${c.n_series} of 9 indicators` + (c.missing.length ? ` (missing: ${crNames(c.missing)})` : "") +
+    ` · under 35 normal, 35–50 elevated, 50–65 stress, over 65 crisis range · history from ${d.since}`));
+}
+async function loadCrash() {
+  let d;
+  try { d = await api("/api/crash"); } catch (e) { fail($("crash"), e); return; }
+  $("crash").replaceChildren(...d.gauges.map(crGauge));
+  $("crash-meter").replaceChildren(crMeter(d));
+  $("crash-foot").textContent = d.footer;
+}
+
 async function loadTrend() {
   let d;
   try { d = await api("/api/trend"); } catch (e) { fail($("trend"), e); return; }
@@ -903,7 +1051,7 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
+  await Promise.all([loadGlossary(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();

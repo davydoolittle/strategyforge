@@ -338,6 +338,38 @@ def calibration(conn, hist):
             "first_day": hist[0][0].isoformat() if hist else None}
 
 
+# -------------------------------------------------------------- panel ---
+
+GAPS = ("The high-yield spread (BAMLH0A0HYM2) exists here only from 2023-12, so the history runs without it; "
+        "breadth (RSP/SPY) starts in 2016. Days with 7 of 9 count.")
+
+
+def panel(conn):
+    """Read-only: the nine gauges today, the latest stored composite, the
+    computed crash peaks and alarm tables (F26)."""
+    have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    out = {"gauges": gauges(conn), "composite": None, "peaks": [], "alarms": {}, "footer": FOOTER, "gaps": GAPS,
+           "labels": [[35, "normal"], [50, "elevated"], [65, "stress"], [100, "crisis range"]],
+           "weights": {k: INDICATORS[k][5] for k in ORDER}}
+    if "crash_composite" in have:
+        r = conn.execute("SELECT date, score, label, n_series, missing FROM crash_composite"
+                         " ORDER BY date DESC LIMIT 1").fetchone()
+        if r:
+            out["composite"] = {"date": r[0], "score": r[1], "label": r[2], "n_series": r[3],
+                                "missing": json.loads(r[4])}
+        out["since"] = conn.execute("SELECT MIN(date) FROM crash_composite").fetchone()[0]
+    if "crash_calibration" in have:
+        r = conn.execute("SELECT computed_on, json FROM crash_calibration WHERE id=1").fetchone()
+        if r:
+            cal = json.loads(r[1])
+            out["peaks"] = [p for p in cal["peaks"] if p.get("peak") is not None]
+            out["alarms"] = cal["alarms"]
+            out["calibrated_on"] = r[0]
+    if out["peaks"]:
+        out["crash_range_low"] = min(p["peak"] for p in out["peaks"])
+    return out
+
+
 def run(conn):
     data = raw(conn)
     hist = history(conn, data)                     # compute first, then write

@@ -227,6 +227,8 @@ class TestNoTradeCalls(unittest.TestCase):
         for v in json.load(open(EXPLAIN)).values():
             texts += list(v.values())
         texts += [M.FOOTER] + [t for _, t in M.SIZING] + [r[5] for r in M.INDICATORS]
+        import crash_risk as CR
+        texts += [CR.FOOTER, CR.GAPS] + [v[0] for v in CR.INDICATORS.values()]
         for t in texts:
             m = TRADE_CALL.search(t)
             self.assertIsNone(m, f"trade call in dashboard text: {m.group(0) if m else ''!r}")

@@ -5,6 +5,7 @@ breadth, the un-inverted badge and NEWORDER's percentile zones.
 Run from the repo root:   python -m unittest discover -s tests -v
 """
 
+import json
 import os
 import sqlite3
 import sys
@@ -164,6 +165,54 @@ class TestCalibration(unittest.TestCase):
         p = {x["window"]: x for x in C.peaks(hist)}
         self.assertEqual((p["2008 crisis"]["date"], p["2008 crisis"]["peak"]), ("2008-12-04", 72.0))
         self.assertIsNone(p["2022 bear market"]["peak"])
+
+
+class TestPanel(unittest.TestCase):
+    PAGE = os.path.join(os.path.dirname(__file__), "..", "app", "static", "index.html")
+
+    def test_empty_db_and_footer(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE candles (pair TEXT, ts INTEGER, close REAL)")
+        p = C.panel(conn)
+        self.assertEqual([g["key"] for g in p["gauges"]], C.ORDER)
+        self.assertTrue(all(g["value"] is None for g in p["gauges"]))
+        self.assertIsNone(p["composite"])
+        self.assertEqual(p["footer"], "Weights and thresholds are conventions, not fitted; see the alarm table "
+                                      "for how often this meter has been right.")
+
+    def test_stored_composite_and_calibration_reach_the_panel(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE candles (pair TEXT, ts INTEGER, close REAL)")
+        C.ensure_tables(conn)
+        conn.execute("INSERT INTO crash_composite VALUES ('2026-12-01', 29.1, 'normal', 9, '[]', '{}')")
+        cal = {"peaks": [{"window": "2008 crisis", "peak": 72.5, "date": "2008-12-04", "missing": []},
+                         {"window": "2022 bear market", "peak": 42.3, "date": "2022-07-13", "missing": []},
+                         {"window": "x", "peak": None}],
+               "alarms": {"65": [], "50": []}, "first_day": "1997-01-02"}
+        conn.execute("INSERT INTO crash_calibration VALUES (1, '2026-12-02', ?)", (json.dumps(cal),))
+        p = C.panel(conn)
+        self.assertEqual(p["composite"]["label"], "normal")
+        self.assertEqual(len(p["peaks"]), 2)
+        self.assertEqual(p["crash_range_low"], 42.3)                   # the bracket starts at the lowest crash peak
+
+    def test_no_trade_calls_in_panel_text(self):
+        from test_market_context import TRADE_CALL
+        texts = [C.FOOTER, C.GAPS] + [v[0] for v in C.INDICATORS.values()] + [v[1] for v in C.INDICATORS.values()]
+        e = json.load(open(os.path.join(os.path.dirname(__file__), "..", "app", "static", "explain.json")))
+        texts += [t for k, v in e.items() if k.startswith("cr_") for t in v.values()]
+        for t in texts:
+            self.assertIsNone(TRADE_CALL.search(t), t)
+
+    def test_page_wiring(self):
+        page = open(self.PAGE).read()
+        self.assertIn('data-g="panel_crash"', page)
+        self.assertLess(page.index('data-g="panel_crash"'), page.index('data-g="panel_trend"'))   # at the top
+        self.assertIn("range reached in past crashes (computed)", page)
+        self.assertIn("loadCrash()", page)
+
+    def test_route(self):
+        import web
+        self.assertTrue(any(pat.match("/api/crash") for pat, _ in web.ROUTES))
 
 
 if __name__ == "__main__":

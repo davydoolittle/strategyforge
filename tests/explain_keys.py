@@ -33,6 +33,8 @@ def referenced_keys():
     keys |= {f"A{i}" for i in range(1, 10)}                                               # adversary attacks
     import trade_windows as TW
     keys |= {"tw_" + c for c in TW.RULE_TEXT}                                             # trade-window criteria
+    import crash_risk as CR
+    keys |= {"cr_" + k for k in CR.ORDER} | {"cr_composite"}                              # crash-risk gauges
     keys |= {row[0] for row in MC.INDICATORS}                                             # web.py: context rows
     with open(os.path.join(APP, "market_context.py")) as f:
         keys |= set(re.findall(r'"key": "([a-z0-9_]+)"', f.read()))                       # web.py: derived rows

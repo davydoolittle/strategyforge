@@ -528,5 +528,16 @@
    "made_by": "journal.py",
    "updated": "status daily (job 'tracker')"
   }
+ },
+ "panel_crash": {
+  "term": "Systemic crash risk",
+  "remember": "Nine published stress gauges and one blended 0-100 score; a description, not a forecast.",
+  "plain": "Each gauge puts one indicator in a green, yellow or red zone by fixed conventional thresholds. The bar beneath blends them into a score, with markers where it peaked in past crashes. Its own record (F26): it mostly rises during a fall, not before.",
+  "explain": "cr_composite",
+  "provenance": {
+   "from": "FRED (T10Y2Y, NEWORDER, BAMLH0A0HYM2, DCPF3M, DTB3, SOFR, EFFR, STLFSI4, SAHMREALTIME), Shiller's ie_data.xls, CBOE VIX, Alpaca RSP and Tiingo SPY bars",
+   "made_by": "market_context.py fetches; crash_risk.py zones, scores and calibrates",
+   "updated": "daily, by the market-context job; gauges computed when the page loads"
+  }
  }
 }

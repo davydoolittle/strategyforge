@@ -784,5 +784,71 @@
   "traditional_reading": "n/a",
   "how_to_read_this_panel": "The reason and its number are shown with the colour. These are the method's rules of thumb, not instructions.",
   "source": "app/journal.py"
+ },
+ "cr_t10y2y": {
+  "what_it_is": "The 10-year Treasury yield minus the 2-year yield. Normally long loans pay more; when the 2-year pays more, the curve is 'inverted'. Points rise as the spread falls.",
+  "traditional_reading": "Above 0.50 normal, 0 to 0.50 flat, below 0 inverted: read as a recession warning a year or two out. The 'un-inverted' badge marks a return above 0 in the last 90 days, often closer to the downturn itself.",
+  "what_the_record_shows": "It inverted before the 2001 and 2008 recessions (2000-02 to 2000-12, 2006-08 to 2007-03) and from 2022-07 to 2024-08, its longest run since 1980, with no recession by 2026-12. Its lead time has ranged from months to two years.",
+  "source": "app/crash_risk.py (FRED T10Y2Y, daily, from 1976)"
+ },
+ "cr_cape": {
+  "what_it_is": "Shiller's cyclically adjusted price/earnings ratio: the S&P 500's price divided by ten years of inflation-adjusted earnings. A measure of how expensive stocks are, not of timing.",
+  "traditional_reading": "Below 22 near its long average, 22 to 32 rich, above 32 very rich. High readings have gone with lower returns over the following ten years, not with crashes next month.",
+  "what_the_record_shows": "It peaked at 44.2 in December 1999, before the 2000-02 fall, but stood above 32 for most of 2017-2021 while stocks kept rising, and it read 40.1 for October 2026. Red here can last for years.",
+  "source": "app/crash_risk.py (Shiller ie_data.xls, monthly from 1881; counted 35 days after its month)"
+ },
+ "cr_breadth": {
+  "what_it_is": "The 6-month change of the equal-weight S&P 500 (RSP) against the usual cap-weighted one (SPY). Negative means the biggest companies are carrying the index while the average stock lags.",
+  "traditional_reading": "Above -1% healthy, -1% to -4% narrowing, below -4% narrow: a rally led by a few names is read as fragile.",
+  "what_the_record_shows": "It fell to -11.7% in May 2020, after that crash, and to -10.0% in August 2023 and -11.3% in July 2024 with no crash after. Narrow markets have lasted long. History here starts in 2016, so 2000 and 2008 are not covered.",
+  "source": "app/crash_risk.py (Alpaca RSP and Tiingo SPY daily closes; 126 trading days)"
+ },
+ "cr_neworder": {
+  "what_it_is": "New orders for non-defense capital goods excluding aircraft, a gauge of business investment plans, as its change from a year earlier.",
+  "traditional_reading": "Falling orders are read as an early sign that companies are cutting back. The zones are set from the series' own history: green above its 40th percentile, red below its 20th, both shown on the gauge.",
+  "what_the_record_shows": "It fell 32% year on year by April 2009 and 17% by April 2020, both during the slump rather than before it. Monthly, published about two months after its month, so it is the slowest of the nine.",
+  "source": "app/crash_risk.py (FRED NEWORDER, monthly from 1992; counted 58 days after its month)"
+ },
+ "cr_hy_oas": {
+  "what_it_is": "The extra yield investors demand to hold junk-rated corporate bonds instead of Treasuries. It widens when lenders fear defaults.",
+  "traditional_reading": "Below 3.5% calm credit, 3.5% to 5% caution, above 5% stress. Widening spreads often accompany falling stocks.",
+  "what_the_record_shows": "FRED supplies only three years of it (here from 2023-12): its high in that span was 4.61% on 2025-04-07, during the tariff sell-off. It is missing from every past crash in this meter's history, though it carries double weight today.",
+  "source": "app/crash_risk.py (FRED BAMLH0A0HYM2, ICE BofA, daily)"
+ },
+ "cr_funding": {
+  "what_it_is": "What financial companies pay to borrow for three months (commercial paper) minus the 3-month Treasury bill rate. It measures strain in short-term bank funding. SOFR minus EFFR is shown alongside where it exists.",
+  "traditional_reading": "Below 0.15 normal, 0.15 to 0.35 strained, above 0.35 stressed: banks wary of lending to each other.",
+  "what_the_record_shows": "It reached 3.73 points on 2008-10-15 after Lehman and 2.57 on 2020-03-25. SOFR minus EFFR spiked to 2.95 on 2019-09-17 in a repo squeeze with no market crash. Data from 1997.",
+  "source": "app/crash_risk.py (FRED DCPF3M minus DTB3, daily; SOFR and EFFR from FRED)"
+ },
+ "cr_stlfsi4": {
+  "what_it_is": "The St. Louis Fed's weekly financial stress index, built from 18 rates, spreads and volatility measures. Zero is average stress since its start.",
+  "traditional_reading": "Below 0 below-average stress, 0 to 1 above average, above 1 high stress.",
+  "what_the_record_shows": "It peaked at 9.68 in the week of 2008-10-10 and reached 5.64 in the week of 2020-03-20, both while markets were already falling. Like most stress gauges it describes the present more than it forecasts.",
+  "source": "app/crash_risk.py (FRED STLFSI4, weekly from 1993; counted 7 days after its week)"
+ },
+ "cr_vix": {
+  "what_it_is": "The VIX: how much the S&P 500 is expected to swing over the next 30 days, worked out from option prices.",
+  "traditional_reading": "Below 18 calm, 18 to 28 nervous, above 28 fearful. Very high readings are often read as panic near a low.",
+  "what_the_record_shows": "It closed at 80.86 on 2008-11-20 and a record 82.69 on 2020-03-16, both deep into a fall. It is a reading of fear now, so it rises with a crash rather than ahead of it.",
+  "source": "app/crash_risk.py (CBOE VIX daily closes, from 1990)"
+ },
+ "cr_sahm": {
+  "what_it_is": "The Sahm rule: how far the 3-month average unemployment rate has risen above its low of the past 12 months, in percentage points, using the figures known at the time.",
+  "traditional_reading": "Below 0.30 normal, 0.30 to 0.49 rising, 0.50 or more: by Claudia Sahm's rule, a recession has begun.",
+  "what_the_record_shows": "It crossed 0.50 in 2001-06, 2008-04 and 2020-04, each after the stock market's top. In 2024-07 it crossed at 0.53 with no recession following. It confirms a downturn; it rarely anticipates one.",
+  "source": "app/crash_risk.py (FRED SAHMREALTIME, monthly from 1959; counted 38 days after its month)"
+ },
+ "cr_composite": {
+  "what_it_is": "One 0-100 number from the nine gauges: each scores 0-33 in green, 34-66 in yellow, 67-100 in red, and the yield curve, HY spread, stress index and Sahm rule count double. Shown when at least 7 of the 9 are available.",
+  "traditional_reading": "n/a: it is this project's own blend, not a published index. Weights and thresholds are conventions, not fitted. Under 35 normal, 35-50 elevated, 50-65 stress, over 65 crisis range.",
+  "what_the_record_shows": "Computed from 1997 (F26): peaks of 60 (2001), 72 (2008), 65 (2020) and 42 (2022). Above 65 only twice, both after the fall had started. The alarm table below is computed from the stored history each day.",
+  "source": "app/crash_risk.py (crash_composite and crash_calibration tables; FINDINGS F26)"
+ },
+ "panel_crash": {
+  "what_it_is": "Nine published measures of financial and economic stress, each in a green, yellow or red zone by fixed conventional thresholds, and one 0-100 score blending them. Context only: it describes conditions, it does not time the market, and nothing reads it to trade (F26).",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Read the needle and colour on each gauge, and the date under it: monthly series lag by weeks. The bar below gives the blended score; tick marks show where it peaked in past crashes, and the bracket spans the range those crashes reached. The (i) beside the score holds its alarm record.",
+  "source": "app/crash_risk.py (FRED, Shiller, CBOE and Alpaca/Tiingo series fetched daily by market_context.py)"
  }
 }
