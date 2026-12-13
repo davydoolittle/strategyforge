@@ -816,10 +816,10 @@
   "source": "app/crash_risk.py (FRED BAMLH0A0HYM2, ICE BofA, daily)"
  },
  "cr_funding": {
-  "what_it_is": "What financial companies pay to borrow for three months (commercial paper) minus the 3-month Treasury bill rate. It measures strain in short-term bank funding. SOFR minus EFFR is shown alongside where it exists.",
-  "traditional_reading": "Below 0.15 normal, 0.15 to 0.35 strained, above 0.35 stressed: banks wary of lending to each other.",
-  "what_the_record_shows": "It reached 3.73 points on 2008-10-15 after Lehman and 2.57 on 2020-03-25. SOFR minus EFFR spiked to 2.95 on 2019-09-17 in a repo squeeze with no market crash. Data from 1997.",
-  "source": "app/crash_risk.py (FRED DCPF3M minus DTB3, daily; SOFR and EFFR from FRED)"
+  "what_it_is": "Strain in short-term funding, from two sources. Primary: SOFR minus EFFR, the overnight repo rate against the overnight bank-lending rate (from 2018). Fallback and pre-2018 history: 3-month financial commercial paper minus the 3-month T-bill. The card shows both, with dates, and which is in use.",
+  "traditional_reading": "Below 0.15 normal, 0.15 to 0.35 strained, above 0.35 stressed. SOFR is used when at most 3 trading days old; the indicator is left out only when both sources are over 10 trading days old.",
+  "what_the_record_shows": "Commercial paper reached 3.73 points over bills on 2008-10-15 and 2.57 on 2020-03-25. SOFR minus EFFR spiked to 2.95 in the 2019-09-17 repo squeeze but stood at -0.09 that March 2020 day: it tracks repo plumbing, not bank credit, and was green on 99% of days since 2018.",
+  "source": "app/crash_risk.py (FRED SOFR, EFFR, DCPF3M, DTB3, daily)"
  },
  "cr_stlfsi4": {
   "what_it_is": "The St. Louis Fed's weekly financial stress index, built from 18 rates, spreads and volatility measures. Zero is average stress since its start.",
@@ -842,7 +842,7 @@
  "cr_composite": {
   "what_it_is": "One 0-100 number from the nine gauges: each scores 0-33 in green, 34-66 in yellow, 67-100 in red, and the yield curve, HY spread, stress index and Sahm rule count double. Shown when at least 7 of the 9 are available.",
   "traditional_reading": "n/a: it is this project's own blend, not a published index. Weights and thresholds are conventions, not fitted. Under 35 normal, 35-50 elevated, 50-65 stress, over 65 crisis range.",
-  "what_the_record_shows": "Computed from 1997 (F26): peaks of 60 (2001), 72 (2008), 65 (2020) and 42 (2022). Above 65 only twice, both after the fall had started. The alarm table below is computed from the stored history each day.",
+  "what_the_record_shows": "Computed from 1997 (F26, revised 2026-12-13 for the two-source funding spread): peaks of 60 (2001), 72 (2008), 57 (2020) and 38 (2022). Above 65 only once, in 2008, a year after the top. The alarm table below is computed from the stored history each day.",
   "source": "app/crash_risk.py (crash_composite and crash_calibration tables; FINDINGS F26)"
  },
  "panel_crash": {

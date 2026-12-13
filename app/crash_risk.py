@@ -11,8 +11,9 @@ The nine, in display order (series stored by market_context.py in `context`):
   3 breadth   6-month % change of the RSP / SPY close ratio  Alpaca RSP, Tiingo SPY, daily
   4 neworder  new orders, nondefense capital goods ex aircraft, year-on-year %   FRED NEWORDER, monthly
   5 hy_oas    high-yield bond spread, %                    FRED BAMLH0A0HYM2, daily (FRED: 3 years only)
-  6 funding   3-month financial commercial paper minus 3-month T-bill, %   FRED DCPF3M - DTB3, daily
-              (SOFR - EFFR shown alongside where it exists)
+  6 funding   two sources (P7.11 fix 2): SOFR - EFFR (FRED, daily, from 2018-04) is primary;
+              3-month financial commercial paper minus 3-month T-bill (DCPF3M - DTB3, from 1997)
+              is the fallback and the history before 2018-04. See funding_pick().
   7 stlfsi4   St. Louis Fed financial stress index         FRED STLFSI4, weekly
   8 vix       VIX close                                    CBOE, daily
   9 sahm      Sahm rule, real-time                         FRED SAHMREALTIME, monthly
@@ -43,7 +44,7 @@ INDICATORS = {
     "breadth": ("Breadth (RSP vs SPY, 6 months)", "RSP/SPY", "low_bad", (-1.0, -4.0), (5.0, -12.0), 1, 0, 10, "%"),
     "neworder": ("Capital goods orders, year on year", "NEWORDER", "low_bad", (None, None), (None, None), 1, 58, 100, "%"),
     "hy_oas": ("High-yield bond spread", "BAMLH0A0HYM2", "high_bad", (3.5, 5.0), (2.5, 10.0), 2, 0, 10, "%"),
-    "funding": ("Funding spread (CP - T-bill)", "DCPF3M - DTB3", "high_bad", (0.15, 0.35), (0.0, 1.0), 1, 0, 10, "%"),
+    "funding": ("Funding spread", "SOFR - EFFR (fallback DCPF3M - DTB3)", "high_bad", (0.15, 0.35), (0.0, 1.0), 1, 0, 10, "%"),
     "stlfsi4": ("St. Louis Fed stress index", "STLFSI4", "high_bad", (0.0, 1.0), (-1.5, 5.0), 2, 7, 21, ""),
     "vix": ("VIX", "VIXCLS / CBOE VIX", "high_bad", (18.0, 28.0), (10.0, 60.0), 1, 0, 10, ""),
     "sahm": ("Sahm rule", "SAHMREALTIME", "high_bad", (0.30, 0.50), (0.0, 1.5), 2, 38, 100, ""),
@@ -69,7 +70,8 @@ def raw(conn):
     """{key: [(observation date, value)]} for the nine, oldest first."""
     out = {k: M.series(conn, k) for k in ("t10y2y", "cape", "hy_oas", "stlfsi4", "vix", "sahm")}
     cp, tb = dict(M.series(conn, "dcpf3m")), dict(M.series(conn, "dtb3"))
-    out["funding"] = sorted((d, cp[d] - tb[d]) for d in cp if d in tb)
+    out["funding"] = sorted((d, cp[d] - tb[d]) for d in cp if d in tb)          # DCPF3M - DTB3
+    out["funding_sofr"] = sofr_effr(conn)                                         # SOFR - EFFR
     out["neworder"] = yoy(M.series(conn, "neworder"))
     out["breadth"] = breadth(conn)
     return out
@@ -97,6 +99,55 @@ def breadth(conn):
 def sofr_effr(conn):
     a, b = dict(M.series(conn, "sofr")), dict(M.series(conn, "effr"))
     return sorted((d, a[d] - b[d]) for d in a if d in b)
+
+
+# Funding spread, two sources (owner's rule, 2026-12-13):
+#   today's value: SOFR - EFFR when it is at most FRESH_TD trading days old;
+#   otherwise DCPF3M - DTB3 when that is at most STALE_TD trading days old;
+#   otherwise SOFR - EFFR if it is at most STALE_TD old; otherwise stale
+#   (both older than STALE_TD) and left out of the score.
+#   History: DCPF3M - DTB3 alone before SPLICE, the same rule from SPLICE on.
+# Trading days follow the stored VIX calendar, plus weekdays after its last date.
+SPLICE = date(2018, 4, 1)
+FRESH_TD, STALE_TD = 3, 10
+
+
+def trading_age(cal, obs, day):
+    """Trading days after obs up to and including day."""
+    n = bisect_right(cal, day) - bisect_right(cal, obs)
+    d = max(obs, cal[-1]) if cal else obs
+    while d < day:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            n += 1
+    return n
+
+
+def _latest(hist, dates, day):
+    k = bisect_right(dates, day) - 1
+    return hist[k] if k >= 0 else None
+
+
+def funding_pick(day, sofr, cp, cal, sofr_dates=None, cp_dates=None):
+    """{'value', 'source', 'sofr': {...}|None, 'cp': {...}|None} for day; value None when stale or absent."""
+    sofr_dates = sofr_dates if sofr_dates is not None else [d for d, _ in sofr]
+    cp_dates = cp_dates if cp_dates is not None else [d for d, _ in cp]
+
+    def one(hist, dates, name):
+        x = _latest(hist, dates, day)
+        return None if x is None else {"value": x[1], "date": x[0], "age_td": trading_age(cal, x[0], day), "series": name}
+    s = one(sofr, sofr_dates, "SOFR - EFFR") if day >= SPLICE else None
+    c = one(cp, cp_dates, "DCPF3M - DTB3")
+    if s and s["age_td"] <= FRESH_TD:
+        use = s
+    elif c and c["age_td"] <= STALE_TD:
+        use = c
+    elif s and s["age_td"] <= STALE_TD:
+        use = s
+    else:
+        use = None
+    return {"value": use and use["value"], "source": use and use["series"], "date": use and use["date"],
+            "sofr": s, "cp": c}
 
 
 def neworder_zones(hist):
@@ -186,7 +237,12 @@ def gauges(conn, day=None, data=None):
     out = []
     for k in ORDER:
         sp = spec(k, data[k] if k == "neworder" else None)
-        v, obs, pub = as_of(data[k], k, day)
+        if k == "funding":
+            fp = funding_pick(day, data["funding_sofr"], data["funding"], [d for d, _ in data["vix"]])
+            v, obs = fp["value"], fp["date"] or max([x["date"] for x in (fp["sofr"], fp["cp"]) if x], default=None)
+            pub = obs
+        else:
+            v, obs, pub = as_of(data[k], k, day)
         g = {"key": k, "title": sp[0], "series_id": sp[1], "value": v, "obs_date": obs and obs.isoformat(),
              "published": pub and pub.isoformat(), "release_lag_days": sp[6], "zone": zone(k, v, sp),
              "points": points(k, v, sp), "weight": sp[5], "unit": sp[8], "edges": sp[3], "anchors": sp[4],
@@ -194,8 +250,11 @@ def gauges(conn, day=None, data=None):
         if k == "t10y2y":
             g["uninverted_90d"] = uninverted(data[k], day)
         if k == "funding":
-            se = [(d, x) for d, x in sofr_effr(conn) if d <= day]
-            g["sofr_effr"] = {"value": se[-1][1], "date": se[-1][0].isoformat()} if se else None
+            iso = lambda x: x and {**x, "date": x["date"].isoformat()}   # noqa: E731
+            g["source"] = fp["source"]
+            g["sofr_effr"], g["cp_tbill"] = iso(fp["sofr"]), iso(fp["cp"])
+            g["rule"] = (f"SOFR - EFFR when at most {FRESH_TD} trading days old, else DCPF3M - DTB3; "
+                         f"stale only when both are older than {STALE_TD}")
         out.append(g)
     return out
 
@@ -225,9 +284,19 @@ def label(score):
     return "crisis range"
 
 
-def composite_on(data, day, specs, pubs):
+def composite_on(data, day, specs, pubs, fund=None):
+    """fund: funding_pick(day, ...); computed here when not given."""
+    if fund is None and "funding_sofr" in data:
+        fund = funding_pick(day, data["funding_sofr"], data["funding"], [d for d, _ in data["vix"]])
     pts, missing = {}, []
     for k in ORDER:
+        if k == "funding" and fund is not None:
+            p = points(k, fund["value"], specs[k]) if fund["value"] is not None else None
+            if p is None:
+                missing.append(k)
+            else:
+                pts[k] = p
+            continue
         hist = data[k]
         kk = bisect_right(pubs[k], day) - 1
         if kk < 0 or (day - pubs[k][kk]).days > INDICATORS[k][7]:
@@ -250,9 +319,13 @@ def history(conn, data=None):
     data = data or raw(conn)
     specs = {k: spec(k, data[k] if k == "neworder" else None) for k in ORDER}
     pubs = {k: [usable(k, d) for d, _ in data[k]] for k in ORDER}
+    cal = [d for d, _ in data["vix"]]
+    sofr, cp = data.get("funding_sofr", []), data["funding"]
+    sd, cd = [d for d, _ in sofr], [d for d, _ in cp]
     out = []
-    for day, _ in data["vix"]:
-        sc, pts, missing = composite_on(data, day, specs, pubs)
+    for day in cal:
+        fund = funding_pick(day, sofr, cp, cal, sd, cd)
+        sc, pts, missing = composite_on(data, day, specs, pubs, fund)
         if sc is not None:
             out.append((day, sc, label(sc), missing, pts))
     return out

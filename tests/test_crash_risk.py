@@ -167,6 +167,69 @@ class TestCalibration(unittest.TestCase):
         self.assertIsNone(p["2022 bear market"]["peak"])
 
 
+class TestFundingFallback(unittest.TestCase):
+    """SOFR - EFFR if <= 3 trading days old; else DCPF3M - DTB3 if <= 10; else
+    SOFR - EFFR if <= 10; stale only when both are older than 10. Before
+    2018-04 only DCPF3M - DTB3 counts."""
+    CAL = [date(2026, 11, 2) + timedelta(days=i) for i in range(40) if (date(2026, 11, 2) + timedelta(days=i)).weekday() < 5]
+
+    def pick(self, day, sofr_on, cp_on):
+        sofr = [(sofr_on, 0.10)] if sofr_on else []
+        cp = [(cp_on, 0.30)] if cp_on else []
+        return C.funding_pick(day, sofr, cp, self.CAL)
+
+    def td(self, n):
+        return self.CAL[n]
+
+    def test_trading_age(self):
+        self.assertEqual(C.trading_age(self.CAL, self.td(0), self.td(3)), 3)
+        fri = date(2026, 12, 11)
+        self.assertEqual(C.trading_age(self.CAL, fri, date(2026, 12, 14)), 1)        # weekend is not counted
+        beyond = self.CAL[-1] + timedelta(days=7)
+        self.assertEqual(C.trading_age(self.CAL, self.CAL[-1], beyond), 5)          # weekdays past the calendar
+
+    def test_fresh_sofr_wins(self):
+        f = self.pick(self.td(20), self.td(17), self.td(20))                       # 3 days old, CP fresher
+        self.assertEqual((f["source"], f["value"]), ("SOFR - EFFR", 0.10))
+
+    def test_older_sofr_falls_back_to_cp(self):
+        f = self.pick(self.td(20), self.td(16), self.td(15))                       # SOFR 4 old, CP 5 old
+        self.assertEqual((f["source"], f["value"]), ("DCPF3M - DTB3", 0.30))
+
+    def test_sofr_used_when_cp_is_staler_than_ten(self):
+        f = self.pick(self.td(20), self.td(12), self.td(5))                        # SOFR 8 old, CP 15 old
+        self.assertEqual(f["source"], "SOFR - EFFR")
+
+    def test_cp_alone_and_sofr_alone(self):
+        self.assertEqual(self.pick(self.td(20), None, self.td(18))["source"], "DCPF3M - DTB3")
+        self.assertEqual(self.pick(self.td(20), self.td(15), None)["source"], "SOFR - EFFR")   # 5 old, nothing else
+
+    def test_stale_only_when_both_older_than_ten(self):
+        self.assertIsNotNone(self.pick(self.td(20), self.td(10), None)["value"])   # exactly 10: still used
+        f = self.pick(self.td(25), self.td(14), self.td(13))                       # 11 and 12 old
+        self.assertIsNone(f["value"])
+        self.assertEqual((f["sofr"]["age_td"], f["cp"]["age_td"]), (11, 12))       # both shown on the card
+
+    def test_before_2018_04_only_cp(self):
+        cal = [date(2018, 3, 1) + timedelta(days=i) for i in range(60)]
+        sofr, cp = [(date(2018, 3, 28), 0.05)], [(date(2018, 3, 28), 0.40)]
+        self.assertEqual(C.funding_pick(date(2018, 3, 29), sofr, cp, cal)["source"], "DCPF3M - DTB3")
+        self.assertEqual(C.funding_pick(date(2018, 4, 2), [(date(2018, 4, 2), 0.05)], cp, cal)["source"], "SOFR - EFFR")
+
+    def test_stale_funding_leaves_the_score(self):
+        day = date(2026, 6, 1)
+        vals = {"t10y2y": 0.25, "cape": 27.0, "breadth": -2.5, "hy_oas": 4.25, "stlfsi4": 0.5, "vix": 23.0, "sahm": 0.40}
+        data = {k: [(day - timedelta(days=C.INDICATORS[k][6]), v)] for k, v in vals.items()}
+        data["neworder"], data["funding"], data["funding_sofr"] = [], [], []
+        specs = {k: C.spec(k, data[k] if k == "neworder" else None) for k in C.ORDER}
+        pubs = {k: [C.usable(k, d) for d, _ in data[k]] for k in C.ORDER}
+        sc, pts, missing = C.composite_on(data, day, specs, pubs, {"value": None})
+        self.assertEqual(sorted(missing), ["funding", "neworder"])
+        sc2, _, missing2 = C.composite_on(data, day, specs, pubs, {"value": 0.25})    # mid-yellow: 50 points
+        self.assertEqual(missing2, ["neworder"])
+        self.assertAlmostEqual(sc2, 50.0)
+
+
 class TestPanel(unittest.TestCase):
     PAGE = os.path.join(os.path.dirname(__file__), "..", "app", "static", "index.html")
 

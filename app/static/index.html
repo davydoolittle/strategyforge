@@ -8,7 +8,7 @@
 <style>
   :root {
     --bg: #0f1216; --panel: #171b21; --line: #262c35; --text: #d8dde4; --muted: #8a94a3;
-    --accent: #5aa9e6; --good: #4caf7d; --bad: #e0625b; --warn: #d9a441; --oos: #b48ef0;
+    --accent: #5aa9e6; --good: #22c55e; --bad: #ef4444; --warn: #facc15;   /* plain traffic-light zones (owner, 2026-12-13) */ --oos: #b48ef0;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
@@ -883,15 +883,16 @@ function crDial(points, zone) {
     svg.append(p);
   };
   const css = getComputedStyle(document.documentElement);
-  const col = { green: css.getPropertyValue("--good"), yellow: css.getPropertyValue("--warn"), red: css.getPropertyValue("--bad") };
+  const v = (name) => css.getPropertyValue(name).trim();
+  const col = { green: v("--good"), yellow: v("--warn"), red: v("--bad") };
   arc(0, 1 / 3 - 0.006, col.green, zone === "green" ? 1 : 0.3);
   arc(1 / 3 + 0.006, 2 / 3 - 0.006, col.yellow, zone === "yellow" ? 1 : 0.3);
   arc(2 / 3 + 0.006, 1, col.red, zone === "red" ? 1 : 0.3);
   if (points != null) {
     const [x, y] = pt(points / 100, r - 4), n = document.createElementNS(NS, "line"), c = document.createElementNS(NS, "circle");
     n.setAttribute("x1", cx); n.setAttribute("y1", cy); n.setAttribute("x2", x); n.setAttribute("y2", y);
-    n.setAttribute("stroke", css.getPropertyValue("--text")); n.setAttribute("stroke-width", "3"); n.setAttribute("stroke-linecap", "round");
-    c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", "4"); c.setAttribute("fill", css.getPropertyValue("--text"));
+    n.setAttribute("stroke", v("--text")); n.setAttribute("stroke-width", "3"); n.setAttribute("stroke-linecap", "round");
+    c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", "4"); c.setAttribute("fill", v("--text"));
     svg.append(n, c);
   }
   return svg;
@@ -902,7 +903,13 @@ function crGauge(g) {
   meta.push(el("div", {}, `${g.series_id} · weight ${g.weight}×`));
   const e = crEdges(g);
   if (e) meta.push(el("div", {}, e + (g.key === "neworder" ? " (its own 40th / 20th percentiles)" : "")));
-  if (g.key === "funding" && g.sofr_effr) meta.push(el("div", {}, `SOFR − EFFR ${g.sofr_effr.value.toFixed(2)}% (${g.sofr_effr.date})`));
+  if (g.key === "funding") {
+    for (const [x, name] of [[g.sofr_effr, "SOFR − EFFR"], [g.cp_tbill, "CP − T-bill"]]) {
+      const used = x && g.source === x.series;
+      meta.push(el("div", { title: g.rule }, used ? el("b", {}, `${name} ${x.value.toFixed(2)}%`) : `${name} ${x ? x.value.toFixed(2) + "%" : "–"}`,
+        x ? ` (${x.date}, ${x.age_td} trading day${x.age_td === 1 ? "" : "s"} old)` : " (none)", used ? " · in use" : ""));
+    }
+  }
   if (g.stale) meta.push(el("div", { class: "err" }, "stale: left out of the score"));
   const card = el("div", { class: "gauge " + (g.zone || "") },
     el("div", { class: "t" }, g.title, infoBtn("cr_" + g.key, g.title)),
