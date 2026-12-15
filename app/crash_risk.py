@@ -11,9 +11,9 @@ The nine, in display order (series stored by market_context.py in `context`):
   3 breadth   6-month % change of the RSP / SPY close ratio  Alpaca RSP, Tiingo SPY, daily
   4 neworder  new orders, nondefense capital goods ex aircraft, year-on-year %   FRED NEWORDER, monthly
   5 hy_oas    high-yield bond spread, %                    FRED BAMLH0A0HYM2, daily (FRED: 3 years only)
-  6 funding   two sources (P7.11 fix 2): SOFR - EFFR (FRED, daily, from 2018-04) is primary;
-              3-month financial commercial paper minus 3-month T-bill (DCPF3M - DTB3, from 1997)
-              is the fallback and the history before 2018-04. See funding_pick().
+  6 funding   two sources: 3-month financial commercial paper minus 3-month T-bill
+              (FRED DCPF3M - DTB3, daily, from 1997) is primary and the history; SOFR - EFFR
+              (FRED, daily, from 2018-04) is the fallback when it is stale. See funding_pick().
   7 stlfsi4   St. Louis Fed financial stress index         FRED STLFSI4, weekly
   8 vix       VIX close                                    CBOE, daily
   9 sahm      Sahm rule, real-time                         FRED SAHMREALTIME, monthly
@@ -44,7 +44,7 @@ INDICATORS = {
     "breadth": ("Breadth (RSP vs SPY, 6 months)", "RSP/SPY", "low_bad", (-1.0, -4.0), (5.0, -12.0), 1, 0, 10, "%"),
     "neworder": ("Capital goods orders, year on year", "NEWORDER", "low_bad", (None, None), (None, None), 1, 58, 100, "%"),
     "hy_oas": ("High-yield bond spread", "BAMLH0A0HYM2", "high_bad", (3.5, 5.0), (2.5, 10.0), 2, 0, 10, "%"),
-    "funding": ("Funding spread", "SOFR - EFFR (fallback DCPF3M - DTB3)", "high_bad", (0.15, 0.35), (0.0, 1.0), 1, 0, 10, "%"),
+    "funding": ("Funding spread", "DCPF3M - DTB3 (fallback SOFR - EFFR)", "high_bad", (0.15, 0.35), (0.0, 1.0), 1, 0, 10, "%"),
     "stlfsi4": ("St. Louis Fed stress index", "STLFSI4", "high_bad", (0.0, 1.0), (-1.5, 5.0), 2, 7, 21, ""),
     "vix": ("VIX", "VIXCLS / CBOE VIX", "high_bad", (18.0, 28.0), (10.0, 60.0), 1, 0, 10, ""),
     "sahm": ("Sahm rule", "SAHMREALTIME", "high_bad", (0.30, 0.50), (0.0, 1.5), 2, 38, 100, ""),
@@ -101,12 +101,14 @@ def sofr_effr(conn):
     return sorted((d, a[d] - b[d]) for d in a if d in b)
 
 
-# Funding spread, two sources (owner's rule, 2026-12-13):
-#   today's value: SOFR - EFFR when it is at most FRESH_TD trading days old;
-#   otherwise DCPF3M - DTB3 when that is at most STALE_TD trading days old;
-#   otherwise SOFR - EFFR if it is at most STALE_TD old; otherwise stale
+# Funding spread, two sources (owner's rule, 2026-12-13; primary swapped to
+# commercial paper 2026-12-15, because SOFR - EFFR tracks repo plumbing, not
+# bank credit, and stayed calm in March 2020):
+#   today's value: DCPF3M - DTB3 when it is at most FRESH_TD trading days old;
+#   otherwise SOFR - EFFR (from SPLICE) when at most STALE_TD trading days old;
+#   otherwise DCPF3M - DTB3 if it is at most STALE_TD old; otherwise stale
 #   (both older than STALE_TD) and left out of the score.
-#   History: DCPF3M - DTB3 alone before SPLICE, the same rule from SPLICE on.
+#   History: the same rule on every day; before SPLICE there is no fallback.
 # Trading days follow the stored VIX calendar, plus weekdays after its last date.
 SPLICE = date(2018, 4, 1)
 FRESH_TD, STALE_TD = 3, 10
@@ -138,12 +140,12 @@ def funding_pick(day, sofr, cp, cal, sofr_dates=None, cp_dates=None):
         return None if x is None else {"value": x[1], "date": x[0], "age_td": trading_age(cal, x[0], day), "series": name}
     s = one(sofr, sofr_dates, "SOFR - EFFR") if day >= SPLICE else None
     c = one(cp, cp_dates, "DCPF3M - DTB3")
-    if s and s["age_td"] <= FRESH_TD:
-        use = s
-    elif c and c["age_td"] <= STALE_TD:
+    if c and c["age_td"] <= FRESH_TD:
         use = c
     elif s and s["age_td"] <= STALE_TD:
         use = s
+    elif c and c["age_td"] <= STALE_TD:
+        use = c
     else:
         use = None
     return {"value": use and use["value"], "source": use and use["series"], "date": use and use["date"],
@@ -253,7 +255,7 @@ def gauges(conn, day=None, data=None):
             iso = lambda x: x and {**x, "date": x["date"].isoformat()}   # noqa: E731
             g["source"] = fp["source"]
             g["sofr_effr"], g["cp_tbill"] = iso(fp["sofr"]), iso(fp["cp"])
-            g["rule"] = (f"SOFR - EFFR when at most {FRESH_TD} trading days old, else DCPF3M - DTB3; "
+            g["rule"] = (f"CP - T-bill when at most {FRESH_TD} trading days old, else SOFR - EFFR; "
                          f"stale only when both are older than {STALE_TD}")
         out.append(g)
     return out

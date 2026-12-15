@@ -168,9 +168,8 @@ class TestCalibration(unittest.TestCase):
 
 
 class TestFundingFallback(unittest.TestCase):
-    """SOFR - EFFR if <= 3 trading days old; else DCPF3M - DTB3 if <= 10; else
-    SOFR - EFFR if <= 10; stale only when both are older than 10. Before
-    2018-04 only DCPF3M - DTB3 counts."""
+    """DCPF3M - DTB3 if <= 3 trading days old; else SOFR - EFFR if <= 10 (from
+    2018-04); else DCPF3M - DTB3 if <= 10; stale only when both are older than 10."""
     CAL = [date(2026, 11, 2) + timedelta(days=i) for i in range(40) if (date(2026, 11, 2) + timedelta(days=i)).weekday() < 5]
 
     def pick(self, day, sofr_on, cp_on):
@@ -188,33 +187,35 @@ class TestFundingFallback(unittest.TestCase):
         beyond = self.CAL[-1] + timedelta(days=7)
         self.assertEqual(C.trading_age(self.CAL, self.CAL[-1], beyond), 5)          # weekdays past the calendar
 
-    def test_fresh_sofr_wins(self):
-        f = self.pick(self.td(20), self.td(17), self.td(20))                       # 3 days old, CP fresher
-        self.assertEqual((f["source"], f["value"]), ("SOFR - EFFR", 0.10))
-
-    def test_older_sofr_falls_back_to_cp(self):
-        f = self.pick(self.td(20), self.td(16), self.td(15))                       # SOFR 4 old, CP 5 old
+    def test_fresh_cp_wins(self):
+        f = self.pick(self.td(20), self.td(20), self.td(17))                       # CP 3 old, SOFR fresher
         self.assertEqual((f["source"], f["value"]), ("DCPF3M - DTB3", 0.30))
 
-    def test_sofr_used_when_cp_is_staler_than_ten(self):
-        f = self.pick(self.td(20), self.td(12), self.td(5))                        # SOFR 8 old, CP 15 old
-        self.assertEqual(f["source"], "SOFR - EFFR")
+    def test_older_cp_falls_back_to_sofr(self):
+        f = self.pick(self.td(20), self.td(15), self.td(16))                       # CP 4 old, SOFR 5 old
+        self.assertEqual((f["source"], f["value"]), ("SOFR - EFFR", 0.10))
+
+    def test_cp_used_when_sofr_is_staler_than_ten(self):
+        f = self.pick(self.td(20), self.td(5), self.td(12))                        # CP 8 old, SOFR 15 old
+        self.assertEqual(f["source"], "DCPF3M - DTB3")
 
     def test_cp_alone_and_sofr_alone(self):
-        self.assertEqual(self.pick(self.td(20), None, self.td(18))["source"], "DCPF3M - DTB3")
-        self.assertEqual(self.pick(self.td(20), self.td(15), None)["source"], "SOFR - EFFR")   # 5 old, nothing else
+        self.assertEqual(self.pick(self.td(20), None, self.td(15))["source"], "DCPF3M - DTB3")   # 5 old, nothing else
+        self.assertEqual(self.pick(self.td(20), self.td(18), None)["source"], "SOFR - EFFR")
 
     def test_stale_only_when_both_older_than_ten(self):
-        self.assertIsNotNone(self.pick(self.td(20), self.td(10), None)["value"])   # exactly 10: still used
+        self.assertIsNotNone(self.pick(self.td(20), None, self.td(10))["value"])   # exactly 10: still used
         f = self.pick(self.td(25), self.td(14), self.td(13))                       # 11 and 12 old
         self.assertIsNone(f["value"])
         self.assertEqual((f["sofr"]["age_td"], f["cp"]["age_td"]), (11, 12))       # both shown on the card
 
-    def test_before_2018_04_only_cp(self):
+    def test_before_2018_04_no_sofr_fallback(self):
         cal = [date(2018, 3, 1) + timedelta(days=i) for i in range(60)]
-        sofr, cp = [(date(2018, 3, 28), 0.05)], [(date(2018, 3, 28), 0.40)]
-        self.assertEqual(C.funding_pick(date(2018, 3, 29), sofr, cp, cal)["source"], "DCPF3M - DTB3")
-        self.assertEqual(C.funding_pick(date(2018, 4, 2), [(date(2018, 4, 2), 0.05)], cp, cal)["source"], "SOFR - EFFR")
+        cp_old = [(date(2018, 3, 22), 0.40)]                                         # 7 days old: not fresh, usable
+        self.assertEqual(C.funding_pick(date(2018, 3, 29), [(date(2018, 3, 28), 0.05)], cp_old, cal)["source"],
+                         "DCPF3M - DTB3")                                            # SOFR ignored before 2018-04
+        self.assertEqual(C.funding_pick(date(2018, 4, 25), [(date(2018, 4, 24), 0.05)], cp_old, cal)["source"],
+                         "SOFR - EFFR")                                              # after: CP stale, SOFR fills in
 
     def test_stale_funding_leaves_the_score(self):
         day = date(2026, 6, 1)
