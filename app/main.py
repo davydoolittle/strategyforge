@@ -539,6 +539,11 @@ def main():
     log(f"StrategyForge A-1 starting. pairs={PAIRS} backfill_days={BACKFILL_DAYS}")
     warn_if_pairs_env()
     conn = db()
+    try:                                   # which code this image runs, for the dashboard's stale-code banner
+        import code_version
+        code_version.record(conn, "collector")
+    except Exception as e:                 # noqa: BLE001 — never stop the collector over it
+        safe_record_error(conn, "code-version", e)
 
     last_candle = 0.0
     last_ctx = 0.0

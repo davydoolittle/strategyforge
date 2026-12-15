@@ -194,3 +194,18 @@ docker ps --filter name=strategyforge
 ## Undo
 
 Every new module is additive. To roll back, delete the four new `app/*.py` files and `sf.sh`, restore `engine.py` from the tarball you sent (`strategyforge_src.tgz`). The new tables (`sr_trials`, `adversarial_reports`, `strategies`, `promotions`) are harmless if left in place.
+
+## Is everything running the current code?
+
+The dashboard checks this itself (`app/code_version.py`, 2026-12-15). A red
+"Out of date" banner at the top of the page appears when:
+
+- **the collector** runs older code than the share: rebuild it with the block
+  above. It records its code at start-up, so the banner clears once the new
+  container is up. Before the first rebuild after this check was added, the
+  banner says the collector "has not reported": rebuild once.
+- **the dashboard server** loaded older code: `docker restart strategyforge-web`.
+
+Changes to `app/static/` (the page, explain.json, glossary.json) need neither:
+reload the page.
+

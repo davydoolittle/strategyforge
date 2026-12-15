@@ -79,6 +79,9 @@
   .basket { margin-top: 8px; } .basket canvas { max-height: 160px; }
   .pct { display: block; font-size: 11px; color: var(--muted); }
   .trk-by { display: inline-block; margin: 1px 2px; }
+  .codecheck { grid-column: 1 / -1; border: 2px solid var(--bad); border-radius: 8px; padding: 10px 14px; background: #2a1414; }
+  .codecheck b { color: var(--bad); }
+  .codecheck details { margin-top: 4px; font-size: 12px; color: var(--muted); }
   .gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
   .gauge { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
   .gauge.green { border-left-color: var(--good); } .gauge.yellow { border-left-color: var(--warn); } .gauge.red { border-left-color: var(--bad); }
@@ -129,6 +132,7 @@
   </form>
 </header>
 <main>
+  <div id="codecheck" class="wide codecheck" hidden></div>
   <section class="wide crash-panel">
     <h2 data-g="panel_crash">Systemic crash risk <small id="crash-meta">nine published stress indicators, context only (crash_risk.py)</small></h2>
     <div id="crash" class="gauges"></div>
@@ -971,6 +975,16 @@ function crMeter(d) {
     `${c.date} · ${c.n_series} of 9 indicators` + (c.missing.length ? ` (missing: ${crNames(c.missing)})` : "") +
     ` · under 35 normal, 35–50 elevated, 50–65 stress, over 65 crisis range · history from ${d.since}`));
 }
+// stale-code banner: shown only when the collector or this server runs older code than the share
+async function loadCodeCheck() {
+  let d;
+  try { d = await api("/api/codecheck"); } catch (e) { return; }
+  const bad = ["collector", "web"].map((k) => d[k]).filter((x) => x.state !== "current");
+  const box = $("codecheck");
+  box.hidden = bad.length === 0;
+  box.replaceChildren(...bad.map((x) => el("div", {}, el("b", {}, "Out of date: "), x.text,
+    x.files.length ? el("details", {}, el("summary", {}, "which files"), x.files.join(", ")) : "")));
+}
 async function loadCrash() {
   let d;
   try { d = await api("/api/crash"); } catch (e) { fail($("crash"), e); return; }
@@ -1058,7 +1072,7 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
+  await Promise.all([loadGlossary(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();

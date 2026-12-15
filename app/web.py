@@ -44,6 +44,8 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
                                       insert into and update `watchlist`.
   /api/autopsy                        forward-trade autopsy of #3214 and #4027,
                                       descriptive only (autopsy.py)
+  /api/codecheck                      is the collector (or this server) running older code than the
+                                      share? (code_version.py)
   /api/crash                          crash-risk gauges, composite and alarm table (crash_risk.py,
                                       P7.11; context only)
   /api/trend                          Bull / Flat / Bear per market (market_trend.py),
@@ -80,6 +82,8 @@ import insider_feed as IF
 import main
 import market_context as MC
 import market_trend as MT
+import code_version as CV
+WEB_BOOT = CV.fingerprint()            # the code this server loaded; compared with the share on each check
 import crash_risk as CR
 import autopsy as AU
 import windows as W
@@ -608,6 +612,7 @@ ROUTES = [
     (re.compile(r"^/api/context$"), lambda c, m, qs, db: MC.panel(c)),
     (re.compile(r"^/api/trend$"), lambda c, m, qs, db: MT.panel(c)),
     (re.compile(r"^/api/crash$"), lambda c, m, qs, db: CR.panel(c)),
+    (re.compile(r"^/api/codecheck$"), lambda c, m, qs, db: CV.check(c, WEB_BOOT)),
     (re.compile(r"^/api/autopsy$"), lambda c, m, qs, db: autopsy_cached(c)),
     (re.compile(r"^/api/watchlist$"), lambda c, m, qs, db: watchlist_rows(c)),
     (re.compile(r"^/api/tracker$"), lambda c, m, qs, db: tracker_panel(c)),
