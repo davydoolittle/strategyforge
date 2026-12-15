@@ -279,6 +279,17 @@ class TestStockBars(unittest.TestCase):
         conn.execute("INSERT INTO sec_companies VALUES ('0000000009', 'Old Co', '[\"NEWT\"]', '[]', 'x')")
         self.assertEqual(SB.wanted(conn), ["SPY", "AAA", "BRK-B", "OLD", "NEWT"])
 
+    def test_p13a_tickers_go_first(self):
+        conn = members_db()
+        F.ensure_tables(conn)
+        orig = SB.p13a_tickers
+        SB.p13a_tickers = lambda c: {"OLD"}                            # V2_PROMPT 8l's events need only OLD
+        try:
+            self.assertEqual(SB.wanted(conn), ["SPY", "OLD", "AAA", "BRK-B"])
+        finally:
+            SB.p13a_tickers = orig
+        self.assertEqual(SB.p13a_tickers(conn), set())                 # no filings: no priority, no error
+
     def test_quota_budget_and_restart(self):
         conn = members_db()
         SB.ensure_tables(conn)

@@ -49,25 +49,52 @@ def ensure_tables(conn):
     conn.commit()
 
 
+PRIORITY_FROM = "2016-01-01"   # V2_PROMPT 8l (approved 2026-12-15): members from 2016 on first
+
+
 def wanted(conn):
-    """Tickers to fetch, in order: SPY, each interval's ticker (oldest interval
-    first), then SEC's current tickers for mapped CIKs. Dots become dashes,
-    Tiingo's spelling for share classes (BRK.B -> BRK-B)."""
-    out = [BENCHMARK]
-    for (t,) in conn.execute("SELECT ticker FROM pit_members ORDER BY start, ticker"):
-        out.append(t)
+    """Tickers to fetch, in order: SPY; then members whose interval reaches
+    PRIORITY_FROM (8l's events), their interval tickers and SEC's current
+    tickers; then everyone else the same way (oldest interval first within
+    each group). Dots become dashes, Tiingo's spelling for share classes
+    (BRK.B -> BRK-B)."""
     has_sec = conn.execute("SELECT 1 FROM sqlite_master WHERE name='sec_companies'").fetchone()
-    if has_sec:
-        for (tj,) in conn.execute("SELECT c.tickers FROM sec_companies c JOIN pit_members m ON m.cik=c.cik"
-                                  " ORDER BY m.start"):
-            out += json.loads(tj or "[]")
+    out = [BENCHMARK]
+    for recent in (True, False):
+        cond = "(m.end IS NULL OR m.end >= ?)" if recent else "NOT (m.end IS NULL OR m.end >= ?)"
+        for (t,) in conn.execute(f"SELECT m.ticker FROM pit_members m WHERE {cond} ORDER BY m.start, m.ticker",
+                                 (PRIORITY_FROM,)):
+            out.append(t)
+        if has_sec:
+            for (tj,) in conn.execute("SELECT c.tickers FROM sec_companies c JOIN pit_members m ON m.cik=c.cik"
+                                      f" WHERE {cond} ORDER BY m.start", (PRIORITY_FROM,)):
+                out += json.loads(tj or "[]")
     seen, uniq = set(), []
     for t in out:
         t = t.upper().replace(".", "-")
         if t not in seen:
             seen.add(t)
             uniq.append(t)
-    return uniq
+    pri = p13a_tickers(conn)                    # exactly the tickers 8l's events need, first
+    return uniq[:1] + [t for t in uniq[1:] if t in pri] + [t for t in uniq[1:] if t not in pri]
+
+
+P13A_WINDOW = ("2016-01-01", "2026-08-31")
+
+
+def p13a_tickers(conn):
+    """Tickers V2_PROMPT 8l's events need (events by the registered selection,
+    tickers by the evaluator's own lookup); empty if the filings are not there."""
+    try:
+        import event_drift as ED
+        filings, ivs, cal = ED.load_inputs(conn)
+        events, _ = ED.select_events(filings, ivs, cal, start=P13A_WINDOW[0], end=P13A_WINDOW[1])
+    except Exception:                         # noqa: BLE001 — no filings yet: plain order
+        return set()
+    out = set()
+    for e in events:
+        out |= {t.upper().replace(".", "-") for t in ED.event_tickers(conn, e[1], e[3])}
+    return out
 
 
 def todo(conn, month=None):

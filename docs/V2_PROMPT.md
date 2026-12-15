@@ -666,7 +666,7 @@ child candidates; the parents keep running as registered.
 
 ---
 
-## 8l. Phase 13A — Material-agreement drift, 2016 on: registration (B3)  (written 2026-12-15; AWAITING THE OWNER'S APPROVAL; nothing below runs before it)
+## 8l. Phase 13A — Material-agreement drift, 2016 on: registration (B3)  (written 2026-12-15; approved by the owner as written 2026-12-15)
 
 Why: the owner's hypothesis from 8i (momentum that follows a new contract,
 partnership or expansion continues while the news plays out). Route A on
@@ -736,8 +736,8 @@ numbers, and it never says buy or sell. A fail is written up and ends this
 hypothesis; route B keeps recording as a clean second look. Other filing types
 are separate registrations that count against the family.
 
-- [ ] **P13A.0 Approval.** The owner approves this section as written, or changes it before anything below runs.
-- [ ] **P13A.1 Bars.** `stock_bars` fetches the 482 missing tickers first; snapshot `sp500-<date>`; read-only from then on.
+- [x] **P13A.0 Approval.** *(approved by the owner as written, 8l and B3, 2026-12-15.)*
+- [ ] **P13A.1 Bars.** *(queue reordered 2026-12-15: `stock_bars.wanted` puts exactly the tickers 8l's events need first (`p13a_tickers`, the registered selection); 472 to fetch, 10 already found missing at Tiingo. Takes effect after a collector rebuild. At 15 a day within the 400-a-month budget (175 left in December): about 2027-01-20.)* `stock_bars` fetches the missing tickers first; snapshot `sp500-<date>`; read-only from then on.
 - [ ] **P13A.2 Evaluator.** `app/event_drift.py` (P13.2's evaluator): tests on hand-built events with known answers (09:30 and 16:00 timing, the exclusions, beta, overlapping positions, the worst case, the run-time price check, the stop rule).
 - [ ] **P13A.3 The test.** Commit the code, run once on the snapshot, write the finding, stop and report.
 
