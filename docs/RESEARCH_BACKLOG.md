@@ -13,7 +13,7 @@ closed family's trials keep counting.
 |---|---|---|---|
 | B1 | P11 portfolio / regime mode across asset classes | deferred | F16, F17, F22: no timing skill per ETF; trend switching cuts drawdowns, not return. Needs a fresh rationale and a benchmark drift cannot beat. |
 | B2 | P13 filing-type event study (the list in V2_PROMPT "P13 in detail") | deferred | Each type x direction x horizon is a trial; deflated across ~150. Needs P12's point-in-time universe (built, stocks.db) and prices. |
-| B3 | P13 route A on 2016-on only (1.01 drift) | not registered | F21: 2016-on is 2.6% unpriced (under the 5% rule); choosing that window after seeing coverage makes it a new registration. No return has been seen. |
+| B3 | P13 route A on 2016-on only (1.01 drift) | registration written 2026-12-15 (V2_PROMPT 8l), awaiting approval | Window 2016-01-01 to 2026-08-31 (holds complete before route B begins); coverage at registration 2.5% unpriced (limit 5%), ~1.1% unmapped (limit 2%). No return has been seen. |
 | B4 | P13 route B (forward recording) | running since 2026-11-09 | Verdict only at the registered size, years away. |
 | B5 | Sector-only cross-sectional momentum | not registered | F20: the sector sleeve was slightly ahead (PSR 0.60), which is not evidence; would count F20 as trial 1. |
 | B6 | Another trend rule (50-day, momentum score, per-pair trend) | not registered | F22 is trial 1 of that family. |

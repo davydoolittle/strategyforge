@@ -666,6 +666,81 @@ child candidates; the parents keep running as registered.
 
 ---
 
+## 8l. Phase 13A — Material-agreement drift, 2016 on: registration (B3)  (written 2026-12-15; AWAITING THE OWNER'S APPROVAL; nothing below runs before it)
+
+Why: the owner's hypothesis from 8i (momentum that follows a new contract,
+partnership or expansion continues while the news plays out). Route A on
+2005-2026 could not be run: the registered stop rule fired on missing prices
+(F21). F21 also showed 2016 on clears the bar, and said a 2016-on test may only
+be run as a new registration, approved before it is run. **No return from
+these events has been computed by anyone in this repo**: F21 and the check
+below used filings, member lists and Tiingo's ticker list only.
+
+**The rule is P13's (8i), approved 2026-11-09, unchanged except:**
+
+1. **Window: events accepted 2016-01-01 to 2026-08-31** (New York date of
+   acceptance), instead of 2005 to the snapshot end. Chosen from coverage alone
+   (F21's table by period), which is why this is a new registration. The end
+   leaves every 60-day hold complete before the snapshot and before route B's
+   events (filings from 2026-11-09) begin, so the two never share an event.
+   Bars before 2016 are used only for beta (250 trading days before d0).
+2. **Clarification (written reason, as in F12): an event's hold must be
+   complete in the snapshot.** 8i ran events to the snapshot end without saying
+   what happens to a hold the data has not reached. Fixed by the window end
+   above, not by dropping events: every event in the window is in the test.
+3. **Clarification: "priced" is checked twice.** At registration, against
+   Tiingo's ticker list (below). At the run, against the snapshot's actual bars:
+   a company is priced for an event only if its bars cover d0 - 250 trading
+   days (at least 120) through the hold's last day. Events that fail this are
+   unpriced and get the worst case. The 5% stop rule applies to the run's count.
+4. **Information-only splits** become 2016-2020 vs 2021 on, and the 2020-02 to
+   2020-04 crash left out (8i's 2005-2015 vs 2016 on and 2008-09 lie outside
+   the window).
+
+Everything else is 8i's, word for word in effect: S&P 500 members on the event
+day by CIK; 8-K item 1.01, excluding filings that also report 2.02 or 2.03 and
+any 1.01 within 20 trading days of the same company's previous one; d0 from
+EDGAR's acceptance time (before 09:30 ET: that day, else the next trading day);
+abnormal return on d0 against SPY with 250-day beta; the strong-reaction filter
+at or above 2 sigma; buy d0+1's open, hold 60 trading days, sell at the close,
+long only, 10 bps a side; the worst case for unpriced events and for series
+that end during a hold (5th percentile of observed 60-day abnormal returns);
+calendar-time monthly portfolio (SPY, excess 0, in empty months); the series is
+the portfolio's monthly return minus beta-weighted SPY.
+
+**Pass: PSR vs 0 >= 0.95 on the monthly series, with the worst case applied.**
+N = 1: this is trial 1 of the item-1.01 family, since route A produced no test
+(F21). The result without the worst case is information only.
+
+**Coverage at registration (2026-12-15, Tiingo's list of that day; also
+2026-11-03's list, same result):**
+
+| | count | share | limit |
+|---|---|---|---|
+| eligible events, 2016-01-01 to 2026-08-31 | 2,570 | | |
+| at companies Tiingo's free data cannot price | 65 | **2.5%** | 5% |
+| estimated lost at members with no CIK (60.8 member-years) | ~29 | **1.1%** | 2% |
+
+Both limits pass. For comparison, the same check run to 2026-11-08 gives 3.7%
+unpriced under the newer list: events whose hold the data has not reached yet,
+which is what clarification 2 addresses.
+
+**Data still needed:** Tiingo bars for 482 of the 752 tickers these events
+need (270 are in stocks.db). After approval, the `stock_bars` job fetches these
+first (at most 15 a day, 400 a month: about five weeks), then the bars are
+frozen as snapshot `sp500-<date>`.
+
+**What follows:** as 8i. A pass makes route B (P13F, forward from 2026-11-09)
+its forward test; only after B passes too may any message quote measured
+numbers, and it never says buy or sell. A fail is written up and ends this
+hypothesis; route B keeps recording as a clean second look. Other filing types
+are separate registrations that count against the family.
+
+- [ ] **P13A.0 Approval.** The owner approves this section as written, or changes it before anything below runs.
+- [ ] **P13A.1 Bars.** `stock_bars` fetches the 482 missing tickers first; snapshot `sp500-<date>`; read-only from then on.
+- [ ] **P13A.2 Evaluator.** `app/event_drift.py` (P13.2's evaluator): tests on hand-built events with known answers (09:30 and 16:00 timing, the exclusions, beta, overlapping positions, the worst case, the run-time price check, the stop rule).
+- [ ] **P13A.3 The test.** Commit the code, run once on the snapshot, write the finding, stop and report.
+
 ## 9. Not in scope (and why)
 
 | APEX section | status | reason |
