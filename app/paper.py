@@ -23,7 +23,12 @@ For each such alert not yet reconciled:
   4. prices    price_alert = the Pine close in the payload; price_engine =
                our candle close for the same bar. A gap here is a data-feed
                difference (TradingView vs Coinbase API), not a logic one.
-An alert whose bar is not in candles yet is left for the next run.
+An alert is judged only on finished candles. The collector stores the current
+hour while it is still forming, so a bar counts as closed only when a later
+candle exists; until then the alert waits for the next run. A disagreement
+waits one bar more, so the +1-bar check reads a finished candle too. (Until
+2026-12-20 a bar was judged as soon as it existed: signals 6 and 7 were
+marked as disagreements on half-formed volume. --recheck corrected them.)
 
 Stored in paper_trades (one row per davesbridge signal id; re-runs skip
 rows already there). The report also lists engine entries that got NO
@@ -47,6 +52,8 @@ Usage
   python paper.py                         # SIGNALS_DB, default /bridge/signals.db
   python paper.py --signals-db W:/davesbridge/data/signals.db
   python paper.py --evidence 3            # P4.3 checks for strategy #3, read-only
+  python paper.py --recheck 6 7           # judge stored alerts (signal ids) again, in place;
+                                          # the first result stays in the note
 
 Promotion evidence (P4.3): `lineage promote --to paper_validated --evidence
 paper:<id>` calls evidence() and refuses unless the strategy has >= 30
@@ -177,9 +184,60 @@ def _price(x):
         return None
 
 
+def last_closed_bar(conn, pair, tf_s):
+    """Open time of the newest FINISHED bar: one with a later candle. The
+    newest stored candle may still be forming. None without candles."""
+    newest = conn.execute("SELECT MAX(ts) FROM candles WHERE pair=?", (pair,)).fetchone()[0]
+    return None if newest is None else newest // tf_s * tf_s - tf_s
+
+
+def judge(conn, s, alist, now):
+    """Compare one strategy's alerts with the engine, on finished bars only.
+    Returns (rows for paper_trades, alerts still waiting, engine entries by ts)."""
+    tf_s = W.tf_seconds(s["tf"])
+    closed = last_closed_bar(conn, s["pair"], tf_s)
+    for a in alist:
+        a["bar_ts"] = a["alert_ts"] // tf_s * tf_s - tf_s
+    ready = [a for a in alist if closed is not None and a["bar_ts"] <= closed]
+    waiting = [a for a in alist if a not in ready]
+    if not ready:
+        return [], waiting, {}
+    # one bar past the newest alert (if it has closed) so the +1-bar check can see it
+    ent = engine_entries(conn, s, min(max(a["bar_ts"] for a in ready) + tf_s, closed))
+    rows = []
+    for a in ready:
+        p = a["payload"]
+        e = ent.get(a["bar_ts"])
+        fired = e is not None and e["side"] == p.get("side")
+        if not fired and a["bar_ts"] + tf_s > closed:
+            waiting.append(a)                  # the +1 bar is still forming
+            continue
+        notes = []
+        if e is not None and not fired:
+            notes.append(f"engine entered {e['side']} on that bar")
+        if not fired:
+            near = [x for x in (a["bar_ts"] - tf_s, a["bar_ts"] + tf_s)
+                    if x in ent and ent[x]["side"] == p.get("side")]
+            if near:
+                notes.append(f"engine fired same side {(near[0] - a['bar_ts']) // tf_s:+d} bar")
+        want_sym = s["pair"].replace("-", "")
+        if p.get("symbol") and p["symbol"] != want_sym:
+            notes.append(f"symbol {p['symbol']} != {want_sym}")
+        if p.get("tf") and p["tf"] != TV_PERIOD.get(tf_s, p["tf"]):
+            notes.append(f"tf {p['tf']} != {TV_PERIOD.get(tf_s)}")
+        # the bar's close = the close of its last hourly candle (1h or 4h)
+        close = conn.execute("SELECT close FROM candles WHERE pair=? AND ts=?",
+                             (s["pair"], a["bar_ts"] + tf_s - 3600)).fetchone()
+        price_engine = e["close"] if e is not None else (close[0] if close else None)
+        rows.append((s["id"], a["signal_id"], a["alert_ts"], a["bar_ts"], int(fired), p.get("side"),
+                     _price(p.get("price")), price_engine, p.get("symbol"), p.get("tf"),
+                     "; ".join(notes) or None, now))
+    return rows, waiting, ent
+
+
 def reconcile(conn, sconn, now=None):
-    """Store one paper_trades row per new alert whose bar we have candles for.
-    Returns a summary dict for the report."""
+    """Store one paper_trades row per new alert whose bar has closed in our
+    candles. Returns a summary dict for the report."""
     ensure_tables(conn)
     lineage.ensure_tables(conn)
     alerts, skipped = new_alerts(conn, sconn)
@@ -201,48 +259,16 @@ def reconcile(conn, sconn, now=None):
 
     engine_only = {}
     for sid, (s, alist) in by_strategy.items():
-        tf_s = W.tf_seconds(s["tf"])
-        newest = conn.execute("SELECT MAX(ts) FROM candles WHERE pair=?", (s["pair"],)).fetchone()[0]
-        for a in alist:
-            a["bar_ts"] = a["alert_ts"] // tf_s * tf_s - tf_s
-        ready = [a for a in alist if newest is not None and a["bar_ts"] <= newest]
-        waiting += len(alist) - len(ready)
-        if not ready:
+        got, wait, ent = judge(conn, s, alist, now)
+        waiting += len(wait)
+        if not got:
             continue
-        hi = max(a["bar_ts"] for a in ready)
-        # one bar past the newest alert (if we have it) so the +1-bar check can see it
-        ent = engine_entries(conn, s, min(hi + tf_s, newest))
-        alerted = set()
-        for a in ready:
-            p = a["payload"]
-            e = ent.get(a["bar_ts"])
-            fired = e is not None and e["side"] == p.get("side")
-            notes = []
-            if e is not None and not fired:
-                notes.append(f"engine entered {e['side']} on that bar")
-            if not fired:
-                near = [x for x in (a["bar_ts"] - tf_s, a["bar_ts"] + tf_s)
-                        if x in ent and ent[x]["side"] == p.get("side")]
-                if near:
-                    notes.append(f"engine fired same side {(near[0] - a['bar_ts']) // tf_s:+d} bar")
-            want_sym = s["pair"].replace("-", "")
-            if p.get("symbol") and p["symbol"] != want_sym:
-                notes.append(f"symbol {p['symbol']} != {want_sym}")
-            if p.get("tf") and p["tf"] != TV_PERIOD.get(tf_s, p["tf"]):
-                notes.append(f"tf {p['tf']} != {TV_PERIOD.get(tf_s)}")
-            # the bar's close = the close of its last hourly candle (1h or 4h)
-            close = conn.execute("SELECT close FROM candles WHERE pair=? AND ts=?",
-                                 (s["pair"], a["bar_ts"] + tf_s - 3600)).fetchone()
-            price_engine = e["close"] if e is not None else (close[0] if close else None)
-            rows.append((sid, a["signal_id"], a["alert_ts"], a["bar_ts"], int(fired), p.get("side"),
-                         _price(p.get("price")), price_engine, p.get("symbol"), p.get("tf"),
-                         "; ".join(notes) or None, now))
-            alerted.add(a["bar_ts"])
-        alerted |= {r[0] for r in conn.execute(
+        rows += got
+        bars = [r[3] for r in got]
+        alerted = set(bars) | {a["bar_ts"] for a in wait} | {r[0] for r in conn.execute(
             "SELECT bar_ts FROM paper_trades WHERE strategy_id=?", (sid,))}
-        lo = min(a["bar_ts"] for a in ready)
         engine_only[sid] = [e for t, e in sorted(ent.items())
-                            if lo <= t <= hi and t not in alerted]
+                            if min(bars) <= t <= max(bars) and t not in alerted]
 
     conn.executemany(
         "INSERT INTO paper_trades (strategy_id, signal_id, alert_ts, bar_ts, engine_fired, side,"
@@ -255,6 +281,36 @@ def reconcile(conn, sconn, now=None):
 
 
 # ------------------------------ P4.2 paper P&L ------------------------------
+
+def recheck(conn, sconn, signal_ids, now=None):
+    """Judge stored alerts again and update their rows in place; the first
+    result is kept in the note. Returns [(signal_id, old fired, new fired)]."""
+    ensure_tables(conn)
+    now = now or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    updates, out = [], []
+    for sig in signal_ids:
+        old = conn.execute("SELECT engine_fired, price_engine, note, reconciled_at, strategy_id"
+                           " FROM paper_trades WHERE signal_id=?", (sig,)).fetchone()
+        src = sconn.execute("SELECT received_at, raw_payload FROM signals WHERE id=?", (sig,)).fetchone()
+        if old is None or src is None or old[4] is None:
+            raise SystemExit(f"signal {sig}: no reconciled strategy alert to recheck")
+        payload = json.loads(src[1])
+        s = strategy_by_name(conn, payload["strategy"])
+        if s is None or s["id"] != old[4]:
+            raise SystemExit(f"signal {sig}: its strategy name no longer matches strategy {old[4]}")
+        got, _, _ = judge(conn, s, [{"signal_id": sig, "alert_ts": _ts(src[0]), "payload": payload}], now)
+        if not got:
+            raise SystemExit(f"signal {sig}: its bar has not closed in our candles yet; nothing changed")
+        r = got[0]
+        was = (f"rechecked; first checked {old[3]}: engine_fired {old[0]}, price_engine {old[1]}"
+               + (f", note: {old[2]}" if old[2] else ""))
+        updates.append((r[4], r[7], "; ".join(x for x in (r[10], was) if x), now, sig))
+        out.append((sig, old[0], r[4]))
+    conn.executemany("UPDATE paper_trades SET engine_fired=?, price_engine=?, note=?, reconciled_at=?"
+                     " WHERE signal_id=?", updates)          # all computed first: all or none
+    conn.commit()
+    return out
+
 
 DAY = 86400
 ROLLING_DAYS = 30
@@ -514,7 +570,17 @@ def main():
     ap.add_argument("--signals-db", default=SIGNALS_DB)
     ap.add_argument("--evidence", type=int, metavar="STRATEGY_ID",
                     help="print the P4.3 promotion checks for one strategy and exit")
+    ap.add_argument("--recheck", type=int, nargs="+", metavar="SIGNAL_ID",
+                    help="judge these stored alerts again on finished candles, update them in place and exit")
     args = ap.parse_args()
+    if args.recheck:
+        sconn = open_signals(args.signals_db)
+        conn = sqlite3.connect(DB_PATH, timeout=60)
+        for sig, was, is_now in recheck(conn, sconn, args.recheck):
+            print(f"signal {sig}: engine_fired {was} -> {is_now}")
+        conn.close()
+        sconn.close()
+        return
     if args.evidence is not None:
         conn = sqlite3.connect(DB_PATH, timeout=60)
         ev = evidence(conn, args.evidence)

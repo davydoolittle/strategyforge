@@ -175,6 +175,67 @@ class TestReconcile(unittest.TestCase):
         self.assertEqual(row["engine_fired"], 0)
         self.assertIn("engine fired same side +1 bar", row["note"])
 
+    def put(self, ts, vals):
+        self.conn.execute("INSERT OR REPLACE INTO candles VALUES ('BTC-USD', ?, ?, ?, ?, ?, ?)", (ts, *vals))
+
+    def half_formed(self):
+        """Candles as they stood while the last entry's bar was still forming,
+        on a price that gives no entry; returns (entry, its finished candle, later ones)."""
+        e = self.ent[-1]
+        full = self.conn.execute("SELECT open, high, low, close, volume FROM candles WHERE ts=?", (e["ts"],)).fetchone()
+        later = self.conn.execute("SELECT ts, open, high, low, close, volume FROM candles WHERE ts>? ORDER BY ts",
+                                  (e["ts"],)).fetchall()
+        self.assertGreaterEqual(len(later), 2)
+        self.conn.execute("DELETE FROM candles WHERE ts>?", (e["ts"],))
+        o = full[0]
+        self.put(e["ts"], (o, o, o, o, 0.0))
+        strat = P.strategy_by_name(self.conn, "SF c1-btc-1h")
+        self.assertNotIn(e["ts"], P.engine_entries(self.conn, strat, e["ts"]))   # the false miss
+        return e, full, later
+
+    def test_a_forming_bar_waits(self):
+        e, full, later = self.half_formed()
+        sconn = signals_db([alert(e["ts"], e["side"], e["close"])])
+        self.addCleanup(sconn.close)
+        s = P.reconcile(self.conn, sconn)
+        self.assertEqual((s["new_rows"], s["waiting_for_candles"]), (0, 1))
+        self.put(e["ts"], full)                              # the next top-up finishes it
+        self.put(later[0][0], later[0][1:])
+        s = P.reconcile(self.conn, sconn)
+        self.assertEqual((s["new_rows"], s["waiting_for_candles"]), (1, 0))
+        r = self.rows()[0]
+        self.assertEqual((r["engine_fired"], r["price_engine"]), (1, e["close"]))
+
+    def test_a_disagreement_waits_for_the_next_bar_to_close(self):
+        self.conn.execute("DELETE FROM candles WHERE ts>?", (self.quiet + H,))
+        sconn = signals_db([alert(self.quiet, "long", 1.0)])
+        self.addCleanup(sconn.close)
+        self.assertEqual(P.reconcile(self.conn, sconn)["waiting_for_candles"], 1)
+        self.put(self.quiet + 2 * H, (1.0, 1.0, 1.0, 1.0, 1.0))
+        self.assertEqual(P.reconcile(self.conn, sconn)["new_rows"], 1)
+        self.assertEqual(self.rows()[0]["engine_fired"], 0)
+
+    def test_last_closed_bar_4h(self):
+        day = T0 // 86400 * 86400 + 86400
+        self.conn.execute("DELETE FROM candles WHERE ts>?", (day + 7 * H,))
+        self.assertEqual(P.last_closed_bar(self.conn, "BTC-USD", 4 * H), day)    # 04:00 bar: no later candle
+        self.put(day + 8 * H, (1.0, 1.0, 1.0, 1.0, 1.0))
+        self.assertEqual(P.last_closed_bar(self.conn, "BTC-USD", 4 * H), day + 4 * H)
+        self.assertIsNone(P.last_closed_bar(self.conn, "NOPE", H))
+
+    def test_recheck_corrects_in_place_and_keeps_the_first_result(self):
+        e = self.ent[-1]
+        sconn = signals_db([alert(e["ts"], e["side"], e["close"])])
+        self.addCleanup(sconn.close)
+        P.reconcile(self.conn, sconn, now="first")
+        self.conn.execute("UPDATE paper_trades SET engine_fired=0, price_engine=1.5")      # as the old code stored it
+        self.assertEqual(P.recheck(self.conn, sconn, [1], now="again"), [(1, 0, 1)])
+        r, = self.rows()
+        self.assertEqual((r["engine_fired"], r["price_engine"], r["reconciled_at"]), (1, e["close"], "again"))
+        self.assertIn("first checked first: engine_fired 0, price_engine 1.5", r["note"])
+        with self.assertRaises(SystemExit):
+            P.recheck(self.conn, sconn, [99])
+
     def test_no_alerts_report(self):
         sconn = signals_db([])
         self.addCleanup(sconn.close)
@@ -296,9 +357,17 @@ class TestPaperPnl(unittest.TestCase):
             self.assertEqual(pos[1]["status"], "ignored")
             self.assertEqual(pos[1]["reason"], "already long")
 
-    def test_alert_on_newest_bar_is_pending(self):
+    def test_alert_on_newest_bar_waits(self):
         end = T0 + (N_BARS - 1) * H
         self.run_alerts([alert(end, "short", 1.0)])
+        self.assertEqual(self.positions(), [])               # that candle may still be forming
+
+    def test_stored_alert_on_newest_bar_is_pending(self):
+        end = T0 + (N_BARS - 1) * H
+        P.ensure_tables(self.conn)
+        self.conn.execute("INSERT INTO paper_trades (strategy_id, signal_id, bar_ts, side, symbol, tf)"
+                          " VALUES (1, 1, ?, 'short', 'BTCUSD', '60')", (end,))
+        P.update_pnl(self.conn, now="t")
         self.assertEqual(self.positions()[0]["status"], "pending")
 
     def test_other_symbol_alerts_do_not_trade(self):
