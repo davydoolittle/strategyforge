@@ -178,16 +178,11 @@ When `app/main.py` changes, or any module the scheduled jobs run: the image bake
 cd /mnt/user/appdata/strategyforge && docker build -t strategyforge:latest .
 ```
 
-then recreate the container from the new image. Its settings live in `/mnt/user/appdata/strategyforge/data/collector.env` (`BACKFILL_DAYS`, `NTFY_TOPIC`; gitignored, created 2026-11-10 after the container was removed once and its settings could not be read back). `docker restart` alone does **not** pick up a rebuilt image. The whole sequence, in the Matrix terminal:
+then recreate the container from the new image. Its settings live in `/mnt/user/appdata/strategyforge/data/collector.env` (`BACKFILL_DAYS`, `NTFY_TOPIC`; gitignored, created 2026-11-10 after the container was removed once and its settings could not be read back). `docker restart` alone does **not** pick up a rebuilt image. The whole sequence, in the Matrix terminal (one long line on purpose: on 2026-12-20 a paste put spaces after the `\` line breaks, which removed the old container without starting the new one):
 
 ```
-cd /mnt/user/appdata/strategyforge && docker build -t strategyforge:latest . && \
-docker rm -f strategyforge; \
-docker run -d --name strategyforge --restart unless-stopped --network bridge \
-  --env-file /mnt/user/appdata/strategyforge/data/collector.env \
-  -v /mnt/user/appdata/strategyforge/data:/data \
-  -v /mnt/user/appdata/davesbridge/data:/bridge:ro \
-  strategyforge:latest
+cd /mnt/user/appdata/strategyforge && docker build -t strategyforge:latest . && docker rm -f strategyforge && docker run -d --name strategyforge --restart unless-stopped --network bridge --env-file /mnt/user/appdata/strategyforge/data/collector.env -v /mnt/user/appdata/strategyforge/data:/data -v /mnt/user/appdata/davesbridge/data:/bridge:ro strategyforge:latest
+docker restart strategyforge-web
 docker ps --filter name=strategyforge
 ```
 
