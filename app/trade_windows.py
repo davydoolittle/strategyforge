@@ -153,7 +153,7 @@ def series_asof(conn, cik, concept, day):
     best = None
     for t in tags:
         rows = conn.execute("SELECT start, end, fy, fp, form, filed, val FROM fund_facts WHERE cik=? AND tag=?"
-                            " AND unit=? AND filed<=? ORDER BY filed", (cik, f"{tax}:{t}", unit, day)).fetchall()
+                            " AND unit=? AND filed<=? ORDER BY " + F.FILED_ORDER, (cik, f"{tax}:{t}", unit, day)).fetchall()
         if not rows:
             continue
         by = {}

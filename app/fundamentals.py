@@ -168,6 +168,12 @@ def _days(a, b):
     return (date.fromisoformat(b) - date.fromisoformat(a)).days
 
 
+# Oldest first, so the latest filing of a period wins, but proxy statements
+# (DEF 14A) before everything: their pay tables repeat annual net income, some
+# in thousands or millions, and must never replace a 10-K's or 10-Q's figure.
+FILED_ORDER = "COALESCE(form, '') NOT LIKE '%14A%', filed"
+
+
 def series(conn, cik, concept):
     """The facts of the concept's tag with the most recent data, deduplicated by
     period (the latest filing of a period wins): [(start, end, fy, fp, form,
@@ -178,7 +184,7 @@ def series(conn, cik, concept):
     best = None
     for k, t in enumerate(tags):
         rows = conn.execute("SELECT start, end, fy, fp, form, filed, val FROM fund_facts WHERE cik=? AND tag=?"
-                            " AND unit=? ORDER BY filed", (cik, f"{tax}:{t}", unit)).fetchall()
+                            " AND unit=? ORDER BY " + FILED_ORDER, (cik, f"{tax}:{t}", unit)).fetchall()
         if not rows:
             continue
         by = {}
@@ -202,17 +208,42 @@ def quarters(rows):
     return q
 
 
+def ytd_ttm(rows):
+    """Last fiscal year + this year to date - the same period a year earlier.
+    Cash flow statements in 10-Qs report only year-to-date totals, so quarters()
+    cannot see them. (None, None) unless all three periods are there."""
+    years = [r for r in rows if r[0] and 350 <= _days(r[0], r[1]) <= 380]
+    if not years:
+        return None, None
+    fy = years[-1]
+    now = [r for r in rows if r[0] and r[1] > fy[1] and abs(_days(fy[1], r[0]) - 1) <= 7 and _days(r[0], r[1]) < 350]
+    if not now:
+        return None, None
+    n = _days(now[-1][0], now[-1][1])
+    prior = [r for r in rows if r[0] and abs(_days(fy[0], r[0])) <= 7 and abs(_days(r[0], r[1]) - n) <= 10]
+    if not prior:
+        return None, None
+    return fy[6] + now[-1][6] - prior[-1][6], now[-1][1]
+
+
 def ttm(rows):
-    """Sum of the latest four consecutive quarters, or the latest fiscal year
-    if quarters are not available; (value, period end) or (None, None)."""
+    """The trailing twelve months: (value, period end) or (None, None). Of the
+    sum of the latest four consecutive quarters, the year-to-date method
+    (ytd_ttm) and the latest fiscal year, the one that ends last; a tie goes to
+    the earlier-listed. (Until 2026-12-20 there was no year-to-date method, so
+    cash flow stayed at the last fiscal year while net income moved on.)"""
+    got = []
     q = quarters(rows)
-    ends = sorted(q)
-    if len(ends) >= 4:
-        last4 = ends[-4:]
-        if _days(last4[0], last4[-1]) <= 300:
-            return sum(q[e] for e in last4), last4[-1]
-    annual = [(e, v) for s, e, *_, v in rows if s and 350 <= _days(s, e) <= 380]
-    return (annual[-1][1], annual[-1][0]) if annual else (None, None)
+    last4 = sorted(q)[-4:]
+    if len(last4) == 4 and _days(last4[0], last4[-1]) <= 300:
+        got.append((sum(q[e] for e in last4), last4[-1]))
+    v = ytd_ttm(rows)
+    if v[1]:
+        got.append(v)
+    years = [(r[6], r[1]) for r in rows if r[0] and 350 <= _days(r[0], r[1]) <= 380]
+    if years:
+        got.append(years[-1])
+    return max(got, key=lambda x: x[1]) if got else (None, None)
 
 
 def annual(rows):

@@ -87,6 +87,48 @@ class TestTrailing(unittest.TestCase):
         self.assertEqual(q["2025-12-31"], 1200.0 - (260.0 + 270.0 + 280.0))
         self.assertEqual(F.ttm(rows), (270.0 + 280.0 + 390.0 + 300.0, "2026-03-31"))
 
+    @staticmethod
+    def fact(start, end, val):
+        return (start, end, None, None, "10-Q", end, val)
+
+    def test_year_to_date_cash_flow(self):
+        # Micron's operating cash flow after its 2026-12-18 10-Q, $ millions:
+        # only year-to-date totals, and a 53-week fiscal year
+        f = self.fact
+        rows = [f("2024-08-30", "2025-08-28", 17525.0), f("2025-08-29", "2025-11-27", 8411.0),
+                f("2025-08-29", "2026-02-26", 20314.0), f("2025-08-29", "2026-05-28", 45702.0),
+                f("2025-08-29", "2026-09-03", 89675.0), f("2026-09-04", "2026-12-03", 48248.0)]
+        self.assertEqual(F.ttm(rows), (89675.0 + 48248.0 - 8411.0, "2026-12-03"))
+        # half a year in: the matching half is subtracted, not the first quarter
+        self.assertEqual(F.ttm(rows + [f("2026-09-04", "2027-03-04", 90000.0)]),
+                         (89675.0 + 90000.0 - 20314.0, "2027-03-04"))
+        # no matching period a year earlier: the fiscal year, never a guess
+        self.assertEqual(F.ttm([r for r in rows if r[1] != "2025-11-27"]), (89675.0, "2026-09-03"))
+        # at the fiscal year end: the year itself
+        self.assertEqual(F.ttm(rows[:5]), (89675.0, "2026-09-03"))
+
+    def test_a_proxy_statement_never_replaces_the_report(self):
+        import trade_windows as TW
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        F.ensure_tables(conn)
+        for start, end, form, filed, accn, val in (
+                ("2025-06-01", "2026-05-31", "10-K", "2026-07-20", "a", 4433e6),
+                ("2025-06-01", "2026-05-31", "DEF 14A", "2026-08-17", "b", 4433.0),     # FedEx's, in millions
+                ("2024-06-01", "2025-05-31", "10-K", "2025-07-20", "c", 4000e6),
+                ("2024-06-01", "2025-05-31", "10-K", "2026-07-20", "a", 4092e6)):       # restated: later report wins
+            conn.execute("INSERT INTO fund_facts VALUES (?, 'us-gaap:NetIncomeLoss', 'USD', ?, ?, NULL, NULL, ?, ?, ?, ?)",
+                         (CIK, start, end, form, filed, accn, val))
+        for rows in (F.series(conn, CIK, "net_income"), TW.series_asof(conn, CIK, "net_income", "2026-12-18")):
+            self.assertEqual([r[6] for r in rows], [4092e6, 4433e6])
+
+    def test_old_quarters_do_not_beat_a_newer_year(self):
+        f = self.fact
+        rows = [f("2023-01-01", "2023-03-31", 1.0), f("2023-04-01", "2023-06-30", 1.0),
+                f("2023-07-01", "2023-09-30", 1.0), f("2023-10-01", "2023-12-31", 1.0),
+                f("2025-01-01", "2025-12-31", 50.0)]
+        self.assertEqual(F.ttm(rows), (50.0, "2025-12-31"))
+
     def test_falls_back_to_the_fiscal_year(self):
         rows = F.series(company_db(), CIK, "net_income")
         self.assertEqual(F.ttm(rows), (120.0, "2025-12-31"))
