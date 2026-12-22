@@ -539,5 +539,15 @@
    "made_by": "market_context.py fetches; crash_risk.py zones, scores and calibrates",
    "updated": "daily, by the market-context job; gauges computed when the page loads"
   }
+ },
+ "panel_candles": {
+  "term": "Forward-test candles",
+  "remember": "Hourly candles of each running forward test, with its paper entries and exits marked.",
+  "plain": "Arrows show where a paper position opened, dots where it closed, green for a gain and red for a loss. The newest candle may still be forming. Past paper trades, not advice.",
+  "provenance": {
+   "from": "forge.db candles (Coinbase, hourly), paper_positions and the engine signals in signals_log",
+   "made_by": "web.py /api/candles, paper.py, live_signals.py",
+   "updated": "hourly, after each candle top-up"
+  }
  }
 }

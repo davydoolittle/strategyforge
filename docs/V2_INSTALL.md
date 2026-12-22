@@ -170,6 +170,24 @@ Failure `WEB_TOKEN must be set...`: the token is missing or shorter than 16 char
   (it reads `/app` from the share, so no rebuild).
 - To rotate the token: `docker rm -f strategyforge-web`, then step 2 with the new one.
 
+## Engine signals to davesbridge (P4.6)
+
+`live_signals.py` posts each forward-test entry and exit to davesbridge's
+webhook. It reads `/mnt/user/appdata/strategyforge/data/bridge.env`
+(`/data/bridge.env` in the collector; gitignored, never in the repo):
+
+```
+BRIDGE_URL=http://<Matrix LAN IP>:8090/<davesbridge webhook path>
+BRIDGE_SECRET=<the webhook secret davesbridge checks>
+BRIDGE_SECRET_IN=json:<field>        # or header:<Header-Name>, or query:<param>
+```
+
+`BRIDGE_SECRET_IN` says where davesbridge expects the secret (the field a
+TradingView alert puts it in, if that is how it is checked). Without the file
+signals are logged in `signals_log` as `not_configured` and pushed via ntfy.
+`docker exec strategyforge python live_signals.py --dry` prints what it
+would evaluate, writing nothing.
+
 ## When a rebuild IS needed
 
 When `app/main.py` changes, or any module the scheduled jobs run: the image bakes in a copy of `app/` (`COPY app/ /app/`), so the collector's jobs run that copy, not the share. Then, on Matrix:

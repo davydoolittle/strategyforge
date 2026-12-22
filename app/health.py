@@ -112,7 +112,10 @@ def forward_trades(conn, strat):
 
     paper.ensure_tables(conn)
     alerts = paper.own_alerts(conn, strat)
-    if alerts:
+    # P4.6: only TradingView alerts switch the forward window to the paper
+    # trades. A strategy with none keeps the engine's own trades from oos_end
+    # (#5833, F19); engine signals from live_signals.py are those same trades
+    if alerts and paper.own_alerts(conn, strat, source="tradingview"):
         return "paper", base, returns(paper.simulate(conn, strat, alerts, newest)["trades"], cfg["initial_capital"])
     return "engine", base, [(t, x) for t, x in rets if t["signal_ts"] >= end_ts]
 

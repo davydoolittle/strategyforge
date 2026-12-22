@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StrategyForge</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- TradingView Lightweight Charts 5.4.0 (Apache-2.0), pinned; the hash is cdnjs's published SRI -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/5.4.0/lightweight-charts.standalone.production.js"
+        integrity="sha512-zXpDIJZ/A1PDJKWoU9LByFL9w3/M6x9ybwKUWUP/pzo2DH2gXDpogeqwXfx+wMVAoI2FNMSq46bo4AqKT1Aa+w=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
   :root {
     --bg: #0f1216; --panel: #171b21; --line: #262c35; --text: #d8dde4; --muted: #8a94a3;
@@ -22,6 +26,7 @@
   h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--text); }
   h2 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
   .muted { color: var(--muted); }
+  .fc-chart { height: 380px; width: 100%; }
   .empty { color: var(--muted); font-style: italic; padding: 8px 0; }
   .err { color: var(--bad); }
   .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
@@ -246,6 +251,14 @@
   </section>
 
   <section class="wide">
+    <h2 data-g="panel_candles">Forward-test candles <small id="fc-meta">hourly candles from forge.db with paper entries and exits (live_signals.py, paper.py)</small></h2>
+    <div class="controls"><label>forward test <select id="fc-strat"></select></label>
+      <label>days <select id="fc-days"><option>7</option><option selected>30</option><option>90</option><option>180</option></select></label></div>
+    <div id="fc-chart" class="fc-chart"></div>
+    <div id="fc-foot" class="muted"></div>
+  </section>
+
+  <section class="wide">
     <h2 data-g="panel_paper">Paper vs engine <small>reconciliation per TradingView alert (paper.py)</small></h2>
     <div class="controls"><label>strategy <select id="p-strat"></select></label></div>
     <div class="scroll"><table id="paper"><thead></thead><tbody></tbody></table></div>
@@ -322,6 +335,8 @@ function renderTree() {
   box.replaceChildren(branch("root"));
   const sel = $("p-strat");
   sel.replaceChildren(...STRATS.map((s) => el("option", { value: s.id }, `#${s.id} ${s.name}`)));
+  $("fc-strat").replaceChildren(...STRATS.filter((s) => s.forward_test).map((s) =>
+    el("option", { value: s.id }, `#${s.id} ${s.name} (${s.pair} ${s.tf})`)));
 }
 
 /* ---------------- candidates ---------------- */
@@ -481,6 +496,44 @@ async function loadPaper() {
   $("paper-sum").textContent = s
     ? `paper P&L through ${s.day}: ${s.n_trades} trades, cumulative net ${fmt(s.cum_net, 2)}, rolling-30d PF ${fmt(s.rolling_30d_pf, 2)} · ${closed} closed positions`
     : `no paper P&L yet · ${p.positions.length} positions`;
+}
+
+/* ---------------- forward-test candles (P4.6) ---------------- */
+let FC = null;                        // { chart, series, markers }
+async function loadCandles() {
+  const sid = $("fc-strat").value, box = $("fc-chart"), foot = $("fc-foot");
+  if (!sid) { box.replaceChildren(el("div", { class: "empty" }, "no strategy is marked forward_test")); foot.textContent = ""; return; }
+  if (!window.LightweightCharts) { fail(box, new Error("the chart library did not load (cdnjs blocked or offline)")); return; }
+  let d;
+  try { d = await api(`/api/candles/${sid}?days=${$("fc-days").value}`); } catch (e) { fail(box, e); return; }
+  const LW = window.LightweightCharts;
+  if (!FC) {
+    box.replaceChildren();
+    const chart = LW.createChart(box, {
+      autoSize: true,
+      layout: { background: { color: css("--panel") }, textColor: css("--text") },
+      grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } },
+      timeScale: { timeVisible: true, secondsVisible: false }, rightPriceScale: { borderColor: css("--line") },
+    });
+    const series = chart.addSeries(LW.CandlestickSeries, {
+      upColor: css("--good"), downColor: css("--bad"), wickUpColor: css("--good"), wickDownColor: css("--bad"),
+      borderVisible: false });
+    FC = { chart, series, markers: LW.createSeriesMarkers(series, []) };
+  }
+  FC.series.setData(d.candles.map(([t, o, h, l, c]) => ({ time: t, open: o, high: h, low: l, close: c })));
+  const marks = d.markers.map((m) => m.kind === "entry"
+    ? { time: m.ts, position: m.side === "long" ? "belowBar" : "aboveBar", shape: m.side === "long" ? "arrowUp" : "arrowDown",
+        color: css("--accent"), text: `${m.side} entry ${fmt(m.price, 2)}` }
+    : { time: m.ts, position: m.side === "long" ? "aboveBar" : "belowBar", shape: "circle",
+        color: (m.pnl ?? 0) >= 0 ? css("--good") : css("--bad"), text: `exit (${m.reason ?? "?"}) ${fmt(m.pnl, 2)}` });
+  marks.sort((a, b) => a.time - b.time);
+  FC.markers.setMarkers(marks);
+  FC.chart.timeScale().fitContent();
+  const sent = d.signals.length;
+  foot.textContent = `${d.pair} ${d.tf}, ${d.candles.length} candles over ${d.days} days · ${d.markers.length} paper markers`
+    + ` · ${sent} engine signal${sent === 1 ? "" : "s"} logged in this window`
+    + (d.forming_ts ? ` · the last candle (${new Date(d.forming_ts * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC) may still be forming` : "")
+    + " · display only: markers are past paper trades, not instructions";
 }
 
 /* ---------------- jobs ---------------- */
@@ -1072,13 +1125,14 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadScreen(),
+  await Promise.all([loadGlossary(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();
 }
 for (const k of ["tf", "family", "passed", "reported", "limit"]) $("f-" + k).addEventListener("change", loadCands);
 $("p-strat").addEventListener("change", loadPaper);
+for (const k of ["fc-strat", "fc-days"]) $(k).addEventListener("change", loadCandles);
 new MutationObserver(() => decorate(document)).observe(document.querySelector("main"), { childList: true, subtree: true });
 boot();
 </script>

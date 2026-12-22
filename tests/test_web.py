@@ -246,6 +246,18 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(body["summary"][0]["net"], 15.0)
         self.assertEqual(body["reconciliation"], [])
 
+    def test_candles_panel(self):
+        st, body = self.get("/api/candles/2?days=7")
+        self.assertEqual(st, 200)
+        self.assertEqual((body["pair"], body["tf"], body["days"]), ("BTC-USD", "1h", 7))
+        self.assertGreater(len(body["candles"]), 100)
+        self.assertLessEqual(body["candles"][-1][0] - body["candles"][0][0], 7 * 86400)
+        self.assertEqual(body["forming_ts"], body["candles"][-1][0])
+        self.assertEqual((body["markers"], body["signals"]), ([], []))
+        self.assertEqual(self.get("/api/candles/99")[0], 404)
+        self.assertEqual(self.get("/api/candles/2?days=x")[0], 400)
+        self.assertEqual(self.get("/api/candles/2?days=9999")[1]["days"], 180)
+
     def test_screen(self):
         st, body = self.get("/api/screen")
         self.assertEqual(st, 200)
@@ -275,6 +287,8 @@ class TestWeb(unittest.TestCase):
                           r.headers["Content-Security-Policy"])
         self.assertIn("/api/candidates?", body)
         self.assertIn("cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/", body)
+        self.assertIn("cdnjs.cloudflare.com/ajax/libs/lightweight-charts/5.4.0/", body)   # pinned, with its SRI
+        self.assertIn('integrity="sha512-zXpDIJZ/A1PDJKWoU9LByFL9w3/M6x9ybwKUWUP/pzo2DH2gXDpogeqwXfx+wMVAoI2FNMSq46bo4AqKT1Aa+w=="', body)
         self.assertNotIn("innerHTML", body)
         self.assertIn("/api/jobs", body)
         self.assertIn("<option>1d</option>", body)

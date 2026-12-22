@@ -6,6 +6,57 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F27. Forward-test signals now come from the engine itself (P4.6); parameters unchanged, the F13 and F19 clocks continue
+
+*2026-12-22. Owner's spec P4.6. A change of plumbing, not a test: no
+parameter, pass rule or trade count changes.*
+
+- **What changed.** The forward tests' live signal is no longer a TradingView
+  alert from the Pine port. `live_signals.py` runs the stored cfg of every
+  `forward_test` strategy (#3214, #4027, #5833) through `engine.backtest`
+  right after each hourly candle top-up has committed. It logs every
+  evaluated bar in `signals_log`, and posts each entry or exit to davesbridge
+  as the Pine alert's JSON plus `"source": "engine"` and a `code_hash` of
+  `engine.py` and the family file. davesbridge stays `DRY_RUN`.
+- **Why the engine is the reference.** The pass rules were always written on
+  the engine's trades. F13 counts the paper loop plus `health.py`'s forward
+  window, and F19 counts the engine's own SOL trades from 2026-10-29. The
+  TradingView alerts were a check that the Pine port matches the engine. On
+  finished candles that check stands at **4 of 4 bar-exact** (#3214: 3,
+  #4027: 1): every alert fired on the engine's entry bar, same side, at the
+  same close to the cent. Four alerts are consistent with an exact port; they
+  are far short of what would prove one (P4.3 asks for 30 over 60 days at
+  90 %), so this finding claims only that nothing seen so far separates the
+  two.
+- **The timing bug and its fix.** Signals 6 and 7 (#3214, 2026-12-17 20:00 and
+  12-19 21:00 UTC) were first stored as disagreements. They were not: the
+  collector stores the current hour while it is forming, and `paper.py` judged
+  each bar at 21:07 and 22:17 on a half-formed candle, whose partial volume
+  failed the 1.38x relative-volume filter. On the finished candles (which match
+  Coinbase's API) the engine fires long on both bars at TradingView's prices.
+  Fixed 2026-12-20: `paper.py` judges only bars with a later candle and
+  `--recheck` corrected both rows, first results kept in their notes. P4.6
+  removes the cause for live signals: they are chained to the candle commit
+  and read only closed bars (tested), and the hourly top-up now runs a minute
+  after the top of the hour, so a signal goes out about a minute after its
+  bar closes.
+- **Unchanged.** Every cfg, every pass rule (F13: PSR vs 0 >= 0.95 on forward
+  trades only; F19 the same on SOL trades with signal >= 2026-10-29), the
+  expected counts and the clocks. `health.py` keeps #5833 on the engine's own
+  trades; engine signals do not switch a strategy to the paper source.
+- **What it costs.** An engine signal can never disagree with the engine, so
+  it is recorded as the forward signal but never counted in the P4.3
+  agreement (`paper.evidence` reads TradingView rows only). Without
+  TradingView alerts no strategy can collect P4.3 evidence for
+  `paper_validated`; that would need TradingView alerts kept running, or a
+  new promotion rule, registered before use.
+- **Not live yet.** Nothing is posted until the owner writes
+  `data/bridge.env` (URL and secret, never in the repo); until then each
+  signal is logged as `not_configured` and pushed via ntfy. The collector
+  needs a rebuild for the chaining (main.py changed).
+
+---
+
 ## F26. Crash-risk composite: what it would have said
 
 *2026-12-02, revised 2026-12-13 and 2026-12-15 (funding spread sources, below).

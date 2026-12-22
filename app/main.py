@@ -59,7 +59,8 @@ TICK_SIZE = {
 BACKFILL_DAYS = int(os.environ.get("BACKFILL_DAYS", "730"))
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")
 
-CANDLE_INTERVAL_S = 3600       # top up candles hourly
+CANDLE_INTERVAL_S = 3600       # top up candles hourly, CANDLE_SETTLE_S after each top of the hour
+CANDLE_SETTLE_S = 60           # P4.6: give Coinbase a minute to finish the bar that just closed
 CONTEXT_INTERVAL_S = 900       # poll context feeds every 15 minutes
 SLOW_INTERVAL_S = 3600         # fear&greed / dominance hourly
 
@@ -69,6 +70,8 @@ KRAKEN_PERP_MAP = {
     "PF_SOLUSD": "SOL-USD",
 }
 DVOL_CURRENCIES = ["BTC", "ETH"]
+
+AFTER_CANDLES = "after:candles"   # a job chained to the candle commit, never on a timer
 
 # P4.5 research jobs: (name, schedule, command in app/, timeout s). A schedule
 # is an interval ('1h', '7d': due that long after the last start) or a weekly
@@ -109,6 +112,10 @@ JOB_SPECS = [
     # quarterly readings of every running forward test, sent via ntfy; for the
     # record only, never a verdict (forward_readings.py)
     ("forward_readings", "91d", "forward_readings.py --notify", 900),
+    # P4.6: engine-native forward signals to davesbridge. No timer: started by
+    # candle_pass right after the hourly top-up commits, with the pairs that
+    # succeeded (live_signals.py)
+    ("live_signals", AFTER_CANDLES, "live_signals.py", 600),
 ]
 # Jobs taken out of JOB_SPECS. Their rows stay in the jobs table as the record;
 # the scheduler skips any name not in JOB_SPECS and the dashboard hides these.
@@ -397,7 +404,10 @@ def parse_weekly(spec: str):
 def parse_schedule(spec: str):
     """A job's schedule: (interval_s, weekly) where weekly is None for an
     interval ('15m', '1h', '1d', '7d') or (weekday, hour, minute) UTC for a
-    fixed weekly time ('mon@06:00')."""
+    fixed weekly time ('mon@06:00'). AFTER_CANDLES -> (CANDLE_INTERVAL_S,
+    AFTER_CANDLES): never due on its own, started by candle_pass."""
+    if spec == AFTER_CANDLES:
+        return CANDLE_INTERVAL_S, AFTER_CANDLES
     if "@" in spec:
         return 7 * 86400, parse_weekly(spec)
     return parse_interval(spec), None
@@ -479,23 +489,37 @@ class JobRunner:
                           (code, round(now - started, 1), err and err[:500], name))
         self.conn.commit()
 
-    def _start(self, name, now):
+    def trigger(self, name, args="", now=None):
+        """Start a chained job now (if it is enabled and not still running).
+        Returns True if it started. Never raises."""
+        now = time.time() if now is None else now
+        try:
+            row = self.conn.execute("SELECT enabled FROM jobs WHERE name=?", (name,)).fetchone()
+            if name not in self.specs or name in self.running or not (row and row[0]):
+                return False
+            self._start(name, now, args)
+            return True
+        except Exception as e:
+            safe_record_error(self.conn, f"job-{name}", RuntimeError(f"could not start: {e}"))
+            return False
+
+    def _start(self, name, now, args=""):
         s = self.specs[name]
         self.conn.execute("UPDATE jobs SET last_run=? WHERE name=?", (int(now), name))
         self.conn.commit()
         os.makedirs(self.log_dir, exist_ok=True)
         fh = open(os.path.join(self.log_dir, f"{name}.log"), "w", encoding="utf-8")
         try:
-            fh.write(f"# {datetime.now(timezone.utc).isoformat()} {s['command']}\n")
+            fh.write(f"# {datetime.now(timezone.utc).isoformat()} {s['command']} {args}".rstrip() + "\n")
             fh.flush()
-            proc = subprocess.Popen([sys.executable, "-u"] + s["command"].split(),
+            proc = subprocess.Popen([sys.executable, "-u"] + s["command"].split() + args.split(),
                                     cwd=self.app_dir, env=self.env, stdin=subprocess.DEVNULL,
                                     stdout=fh, stderr=subprocess.STDOUT)
         except Exception:
             fh.close()
             raise
         self.running[name] = (proc, now, fh)
-        log(f"job {name} started: {s['command']}")
+        log(f"job {name} started: {s['command']} {args}".rstrip())
 
     def step(self, now=None):
         now = time.time() if now is None else now
@@ -521,6 +545,8 @@ class JobRunner:
             if name not in self.specs or name in self.running or not enabled:
                 continue
             weekly = self.specs[name]["weekly"]
+            if weekly == AFTER_CANDLES:
+                continue                     # only trigger() starts it
             if weekly is not None:
                 # due once per slot; a job never run (or a missed slot) runs at once
                 if last_run is not None and last_run >= last_weekly_slot(now, weekly):
@@ -534,6 +560,35 @@ class JobRunner:
 
 
 # -------------------------------------------------------------------- main ---
+
+def candle_due(now, last_candle):
+    """The hourly top-up is due CANDLE_SETTLE_S after each top of the hour
+    (P4.6: so the bar that just closed is fetched whole, and the forward
+    signals go out a minute after the close, not up to an hour later), and
+    at once on start-up."""
+    if last_candle == 0:
+        return True
+    slot = (now - CANDLE_SETTLE_S) // CANDLE_INTERVAL_S
+    return slot > (last_candle - CANDLE_SETTLE_S) // CANDLE_INTERVAL_S
+
+
+def candle_pass(conn, pairs, jobs=None, update=None):
+    """Top up every pair, then, only after each top-up has returned (its
+    rows committed by store_candles), chain the forward signals for the pairs
+    that succeeded. A pair whose top-up failed is not evaluated this hour.
+    Returns the pairs that succeeded."""
+    update = update or update_candles
+    ok = []
+    for pair in pairs:
+        try:
+            update(conn, pair)
+            ok.append(pair)
+        except Exception as e:      # e.g. a job held the write lock > DB_TIMEOUT_S
+            safe_record_error(conn, f"candles-{pair}", e)
+    if ok and jobs is not None:
+        jobs.trigger("live_signals", "--pairs " + ",".join(ok))
+    return ok
+
 
 def main():
     log(f"StrategyForge A-1 starting. pairs={PAIRS} backfill_days={BACKFILL_DAYS}")
@@ -555,12 +610,13 @@ def main():
         now = time.time()
         ts = int(now)
 
-        if now - last_candle >= CANDLE_INTERVAL_S or last_candle == 0:
-            for pair in PAIRS:
+        if candle_due(now, last_candle):
+            if jobs is None:
                 try:
-                    update_candles(conn, pair)
-                except Exception as e:      # e.g. a job held the write lock > DB_TIMEOUT_S
-                    safe_record_error(conn, f"candles-{pair}", e)
+                    jobs = JobRunner(conn)
+                except Exception as e:
+                    safe_record_error(conn, "jobs", e)
+            candle_pass(conn, PAIRS, jobs)
             last_candle = now
             if not announced:
                 n = conn.execute("SELECT COUNT(*) FROM candles").fetchone()[0]

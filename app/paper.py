@@ -30,6 +30,15 @@ waits one bar more, so the +1-bar check reads a finished candle too. (Until
 2026-12-20 a bar was judged as soon as it existed: signals 6 and 7 were
 marked as disagreements on half-formed volume. --recheck corrected them.)
 
+P4.6 (2026-12-22): the forward signal now comes from the engine itself
+(live_signals.py posts it to davesbridge with "source": "engine"). Such a
+row is recorded as the forward signal with source = 'engine' and engine_fired
+NULL; it is never judged and never counts toward the P4.3 agreement, which
+stays TradingView vs engine (an engine signal would always agree with
+itself). A TradingView alert on the same bar is still reconciled as before.
+The paper position follows TradingView alerts up to the first engine signal
+and engine signals from then on.
+
 Stored in paper_trades (one row per davesbridge signal id; re-runs skip
 rows already there). The report also lists engine entries that got NO
 alert in the reconciled span — the other half of the agreement P4.3 needs.
@@ -91,8 +100,11 @@ def ensure_tables(conn):
         price_alert REAL, price_engine REAL,
         symbol TEXT, tf TEXT,
         note TEXT,
-        reconciled_at TEXT
+        reconciled_at TEXT,
+        source TEXT DEFAULT 'tradingview'  -- P4.6: 'engine' = live_signals.py's own signal
     )""")
+    if "source" not in {r[1] for r in conn.execute("PRAGMA table_info(paper_trades)")}:
+        conn.execute("ALTER TABLE paper_trades ADD COLUMN source TEXT DEFAULT 'tradingview'")
     conn.execute("""CREATE TABLE IF NOT EXISTS paper_positions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         strategy_id INTEGER, signal_id INTEGER, bar_ts INTEGER, side TEXT,
@@ -235,6 +247,26 @@ def judge(conn, s, alist, now):
     return rows, waiting, ent
 
 
+def engine_row(s, a, now):
+    """P4.6: a signal live_signals.py sent. It is the forward signal itself, so
+    it is recorded, not judged: engine_fired stays NULL and it never counts
+    toward the P4.3 agreement, which compares TradingView with the engine."""
+    p = a["payload"]
+    tf_s = W.tf_seconds(s["tf"])
+    try:
+        bar_ts = _ts(p["bar"].replace("T", " ").rstrip("Z")) if p.get("bar") else None
+    except (TypeError, ValueError):
+        bar_ts = None
+    if bar_ts is None:
+        bar_ts = a["alert_ts"] // tf_s * tf_s - tf_s
+    note = ("engine signal" if p.get("side") != "exit"
+            else f"engine exit of {p.get('position')} ({p.get('reason')})")
+    if p.get("late"):
+        note += "; sent late (catch-up)"
+    return (s["id"], a["signal_id"], a["alert_ts"], bar_ts, None, p.get("side"), _price(p.get("price")), None,
+            p.get("symbol"), p.get("tf"), note, now, "engine")
+
+
 def reconcile(conn, sconn, now=None):
     """Store one paper_trades row per new alert whose bar has closed in our
     candles. Returns a summary dict for the report."""
@@ -242,11 +274,13 @@ def reconcile(conn, sconn, now=None):
     lineage.ensure_tables(conn)
     alerts, skipped = new_alerts(conn, sconn)
     now = now or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    by_strategy, unknown, waiting = {}, [], 0
+    by_strategy, unknown, waiting, from_engine = {}, [], 0, []
     for a in alerts:
         s = strategy_by_name(conn, a["payload"]["strategy"])
         if s is None:
             unknown.append(a)
+        elif a["payload"].get("source") == "engine":
+            from_engine.append((s, a))
         else:
             by_strategy.setdefault(s["id"], (s, []))[1].append(a)
 
@@ -255,7 +289,9 @@ def reconcile(conn, sconn, now=None):
         p = a["payload"]
         rows.append((None, a["signal_id"], a["alert_ts"], None, None, p.get("side"),
                      _price(p.get("price")), None, p.get("symbol"), p.get("tf"),
-                     f"no strategy named {p['strategy']!r}", now))
+                     f"no strategy named {p['strategy']!r}", now, p.get("source") or "tradingview"))
+    for s, a in from_engine:
+        rows.append(engine_row(s, a, now))
 
     engine_only = {}
     for sid, (s, alist) in by_strategy.items():
@@ -263,17 +299,17 @@ def reconcile(conn, sconn, now=None):
         waiting += len(wait)
         if not got:
             continue
-        rows += got
+        rows += [r + ("tradingview",) for r in got]
         bars = [r[3] for r in got]
         alerted = set(bars) | {a["bar_ts"] for a in wait} | {r[0] for r in conn.execute(
-            "SELECT bar_ts FROM paper_trades WHERE strategy_id=?", (sid,))}
+            "SELECT bar_ts FROM paper_trades WHERE strategy_id=? AND source='tradingview'", (sid,))}
         engine_only[sid] = [e for t, e in sorted(ent.items())
                             if min(bars) <= t <= max(bars) and t not in alerted]
 
     conn.executemany(
         "INSERT INTO paper_trades (strategy_id, signal_id, alert_ts, bar_ts, engine_fired, side,"
-        " price_alert, price_engine, symbol, tf, note, reconciled_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+        " price_alert, price_engine, symbol, tf, note, reconciled_at, source)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
     conn.commit()
     return {"new_rows": len(rows), "skipped_no_strategy_field": skipped,
             "waiting_for_candles": waiting, "unknown": len(unknown),
@@ -295,6 +331,8 @@ def recheck(conn, sconn, signal_ids, now=None):
         if old is None or src is None or old[4] is None:
             raise SystemExit(f"signal {sig}: no reconciled strategy alert to recheck")
         payload = json.loads(src[1])
+        if payload.get("source") == "engine":
+            raise SystemExit(f"signal {sig}: an engine signal is the forward signal itself; nothing to recheck")
         s = strategy_by_name(conn, payload["strategy"])
         if s is None or s["id"] != old[4]:
             raise SystemExit(f"signal {sig}: its strategy name no longer matches strategy {old[4]}")
@@ -326,16 +364,26 @@ def _pf(pnls):
     return sum(p for p in pnls if p > 0) / loss if loss > 0 else None
 
 
-def own_alerts(conn, strat):
-    """{bar_ts: (side, signal_id)}: this strategy's reconciled alerts that came
-    from its own symbol and timeframe. The first alert on a bar wins."""
+def own_alerts(conn, strat, source=None):
+    """{bar_ts: (side, signal_id)}: the entry signals that drive the paper
+    position, from the strategy's own symbol and timeframe; the first on a bar
+    wins. P4.6: TradingView alerts up to the first engine signal, engine
+    signals from then on (a TradingView alert after the switch is still
+    reconciled, but no longer trades). source='tradingview' or 'engine': only
+    that source's entries."""
     tf_s = W.tf_seconds(strat["tf"])
     sym, per = strat["pair"].replace("-", ""), TV_PERIOD.get(tf_s)
+    rows = conn.execute("SELECT signal_id, bar_ts, side, symbol, tf, COALESCE(source, 'tradingview')"
+                        " FROM paper_trades WHERE strategy_id=? AND bar_ts IS NOT NULL ORDER BY signal_id",
+                        (strat["id"],)).fetchall()
+    switch = min((r[1] for r in rows if r[5] == "engine"), default=None)
     out = {}
-    for sig_id, bar_ts, side, symbol, tf in conn.execute(
-            "SELECT signal_id, bar_ts, side, symbol, tf FROM paper_trades"
-            " WHERE strategy_id=? AND bar_ts IS NOT NULL ORDER BY signal_id", (strat["id"],)):
+    for sig_id, bar_ts, side, symbol, tf, src in rows:
         if side not in ("long", "short") or (symbol and symbol != sym) or (tf and per and tf != per):
+            continue
+        if source is not None and src != source:
+            continue
+        if source is None and switch is not None and (src == "engine") != (bar_ts >= switch):
             continue
         out.setdefault(bar_ts, (side, sig_id))
     return out
@@ -454,7 +502,8 @@ def evidence(conn, strategy_id):
     if strat is None:
         return {"passed": False, "failed": [f"strategy {strategy_id} not found"]}
     rows = conn.execute("SELECT bar_ts, engine_fired FROM paper_trades WHERE strategy_id=?"
-                        " AND bar_ts IS NOT NULL", (strategy_id,)).fetchall()
+                        " AND bar_ts IS NOT NULL AND COALESCE(source, 'tradingview')='tradingview'",
+                        (strategy_id,)).fetchall()
     ev = {"strategy_id": strategy_id, "n_reconciled": len(rows), "span_days": 0.0,
           "agreed": sum(f for _, f in rows), "engine_only": 0, "agreement": None,
           "n_closed": 0, "rolling_30d_trades": 0, "rolling_30d_pf": None}
@@ -534,14 +583,18 @@ def print_report(conn, summary):
     rows = conn.execute(
         "SELECT p.strategy_id, s.name, COUNT(*), SUM(p.engine_fired), MIN(p.alert_ts),"
         " MAX(p.alert_ts) FROM paper_trades p LEFT JOIN strategies s ON s.id = p.strategy_id"
+        " WHERE COALESCE(p.source, 'tradingview')='tradingview'"
         " GROUP BY p.strategy_id ORDER BY p.strategy_id").fetchall()
-    if not rows:
+    eng = conn.execute("SELECT strategy_id, COUNT(*), SUM(side IN ('long', 'short')), MIN(bar_ts), MAX(bar_ts)"
+                       " FROM paper_trades WHERE source='engine' GROUP BY strategy_id ORDER BY strategy_id").fetchall()
+    if not rows and not eng:
         print("\nNo strategy alerts have reached davesbridge yet. Nothing is deployed: export a")
         print("lineage strategy (pine_export.py --strategy N), add it to a TradingView chart, and")
         print("point an alert at the davesbridge webhook. Nothing here can be validated until then.")
         return
-    print(f"\n{'strategy':28s} {'alerts':>6s} {'engine agreed':>13s} {'agree':>6s} "
-          f"{'med |px diff| bps':>17s}  span")
+    if rows:
+        print(f"\n{'strategy':28s} {'alerts':>6s} {'engine agreed':>13s} {'agree':>6s} "
+              f"{'med |px diff| bps':>17s}  span")
     for sid, name, n, agreed, t0, t1 in rows:
         if sid is None:
             print(f"{'(unknown strategy name)':28s} {n:6d}")
@@ -552,6 +605,9 @@ def print_report(conn, summary):
         med = f"{diffs[len(diffs) // 2]:.1f}" if diffs else "n/a"
         print(f"#{sid:<3d}{name[:24]:25s} {n:6d} {agreed or 0:13d} {100.0 * (agreed or 0) / n:5.0f}% "
               f"{med:>17s}  {_iso(t0)[:16]} -> {_iso(t1)[:16]}")
+    for sid, n, n_ent, t0, t1 in eng:
+        print(f"#{sid}: {n} engine signals from live_signals.py ({n_ent} entries, {n - n_ent} exits),"
+              f" {_iso(t0)[:16]} -> {_iso(t1)[:16]}: the forward signal, not counted in the agreement")
     for sid, ents in summary["engine_only"].items():
         if ents:
             print(f"  #{sid}: engine took {len(ents)} entries with no alert in this run's span: "

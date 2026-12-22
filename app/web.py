@@ -50,6 +50,8 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
                                       P7.11; context only)
   /api/trend                          Bull / Flat / Bear per market (market_trend.py),
                                       one fixed 200-day rule; context only
+  /api/candles/{strategy_id}?days=30  P4.6: hourly candles of a forward test's pair with its
+                                      paper entry/exit markers and logged engine signals
   /api/screen                         momentum screen (screen.json next to
                                       forge.db, written by screen.py weekly)
   /                                   the dashboard (static/index.html, P7.2)
@@ -492,6 +494,8 @@ def next_due(spec, last_run):
         return None
     if last_run is None:
         return None
+    if weekly == main.AFTER_CANDLES:          # chained to the hourly candle top-up
+        return last_run + iv + main.CANDLE_SETTLE_S
     if weekly is None:
         return last_run + iv
     return main.last_weekly_slot(last_run, weekly) + 7 * 86400
@@ -587,6 +591,45 @@ def paper(conn, sid):
     return out
 
 
+CANDLE_DAYS, MAX_CANDLE_DAYS = 30, 180
+
+
+def candles_panel(conn, sid, qs):
+    """P4.6: one forward-test strategy's hourly candles from forge.db with its
+    paper entry/exit markers (paper_positions) and the engine signals logged
+    by live_signals.py. Context for the eye only: nothing here trades."""
+    try:
+        days = min(MAX_CANDLE_DAYS, max(1, int(qs.get("days", CANDLE_DAYS))))
+    except ValueError:
+        raise HttpError(400, "days must be an integer") from None
+    if not has_table(conn, "strategies"):
+        raise HttpError(404, "no strategies")
+    st = rows(conn, "SELECT id, name, pair, tf FROM strategies WHERE id=?", (sid,))
+    if not st:
+        raise HttpError(404, f"no strategy {sid}")
+    s = st[0]
+    newest = rows(conn, "SELECT MAX(ts) AS ts FROM candles WHERE pair=?", (s["pair"],))[0]["ts"]
+    out = {**s, "days": days, "candles": [], "markers": [], "signals": [], "forming_ts": newest}
+    if newest is None:
+        return out
+    lo = newest - days * 86400
+    out["candles"] = [[r["ts"], r["open"], r["high"], r["low"], r["close"]] for r in rows(
+        conn, "SELECT ts, open, high, low, close FROM candles WHERE pair=? AND ts>=? ORDER BY ts", (s["pair"], lo))]
+    if has_table(conn, "paper_positions"):
+        for p in rows(conn, "SELECT side, status, entry_ts, entry, exit_ts, exit, reason, pnl FROM paper_positions"
+                            " WHERE strategy_id=? AND entry_ts IS NOT NULL ORDER BY entry_ts", (sid,)):
+            if p["entry_ts"] >= lo:
+                out["markers"].append({"ts": p["entry_ts"], "kind": "entry", "side": p["side"], "price": p["entry"]})
+            if p["exit_ts"] and p["exit_ts"] >= lo:
+                out["markers"].append({"ts": p["exit_ts"], "kind": "exit", "side": p["side"], "price": p["exit"],
+                                       "reason": p["reason"], "pnl": p["pnl"]})
+    if has_table(conn, "signals_log"):
+        out["signals"] = rows(conn, "SELECT bar_ts, kind, side, price, reason, post_status FROM signals_log"
+                                    " WHERE strategy_id=? AND kind != 'none' AND bar_ts>=? ORDER BY bar_ts",
+                              (sid, lo))
+    return out
+
+
 def screen_json(db_path):
     """The latest screen.py output. Read from a file, not the DB."""
     path = os.path.join(os.path.dirname(os.path.abspath(db_path)), "screen.json")
@@ -619,6 +662,7 @@ ROUTES = [
     (re.compile(r"^/api/journal$"), lambda c, m, qs, db: journal_panel(c)),
     (re.compile(r"^/api/windows$"), lambda c, m, qs, db: windows_panel(c)),
     (re.compile(r"^/api/screen$"), lambda c, m, qs, db: screen_json(db)),
+    (re.compile(r"^/api/candles/(\d+)$"), lambda c, m, qs, db: candles_panel(c, int(m.group(1)), qs)),
 ]
 
 

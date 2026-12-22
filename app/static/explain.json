@@ -850,5 +850,11 @@
   "traditional_reading": "n/a",
   "how_to_read_this_panel": "Read the needle and colour on each gauge, and the date under it: monthly series lag by weeks. The bar below gives the blended score; tick marks show where it peaked in past crashes, and the bracket spans the range those crashes reached. The (i) beside the score holds its alarm record.",
   "source": "app/crash_risk.py (FRED, Shiller, CBOE and Alpaca/Tiingo series fetched daily by market_context.py)"
+ },
+ "panel_candles": {
+  "what_it_is": "The hourly price candles of each running forward test's market, with the paper trades marked on them: an arrow where a paper position opened, a dot where it closed (green for a gain, red for a loss).",
+  "traditional_reading": "A candlestick shows one hour: the body runs from open to close, the thin lines reach the high and low.",
+  "how_to_read_this_panel": "Pick a forward test and a span. Arrows are paper entries, dots are exits with their reason (stop, trail, target, opposite) and P&L. The newest candle may still be forming. Nothing here is advice: the markers are past paper trades.",
+  "source": "app/web.py /api/candles from forge.db candles (Coinbase, hourly), paper_positions (paper.py, hourly) and signals_log (live_signals.py, after each candle top-up); chart: TradingView Lightweight Charts 5.4.0"
  }
 }
