@@ -196,7 +196,13 @@ When `app/main.py` changes, or any module the scheduled jobs run: the image bake
 cd /mnt/user/appdata/strategyforge && docker build -t strategyforge:latest .
 ```
 
-then recreate the container from the new image. Its settings live in `/mnt/user/appdata/strategyforge/data/collector.env` (`BACKFILL_DAYS`, `NTFY_TOPIC`; gitignored, created 2026-11-10 after the container was removed once and its settings could not be read back). `docker restart` alone does **not** pick up a rebuilt image. The whole sequence, in the Matrix terminal (one long line on purpose: on 2026-12-20 a paste put spaces after the `\` line breaks, which removed the old container without starting the new one):
+then recreate the container from the new image. Its settings live in `/mnt/user/appdata/strategyforge/data/collector.env` (`BACKFILL_DAYS`, `NTFY_TOPIC`; gitignored, created 2026-11-10 after the container was removed once and its settings could not be read back). `docker restart` alone does **not** pick up a rebuilt image. The whole sequence is in `rebuild.sh` at the top of the share (2026-12-22: pasting the commands failed twice, once on spaces after `\` and once on a long line the terminal wrapped, each time removing the old container without starting the new one). In the Matrix terminal:
+
+```
+sh /mnt/user/appdata/strategyforge/rebuild.sh
+```
+
+What it runs, for reference:
 
 ```
 cd /mnt/user/appdata/strategyforge && docker build -t strategyforge:latest . && docker rm -f strategyforge && docker run -d --name strategyforge --restart unless-stopped --network bridge --env-file /mnt/user/appdata/strategyforge/data/collector.env -v /mnt/user/appdata/strategyforge/data:/data -v /mnt/user/appdata/davesbridge/data:/bridge:ro strategyforge:latest
