@@ -50,10 +50,17 @@ parameter, pass rule or trade count changes.*
   TradingView alerts no strategy can collect P4.3 evidence for
   `paper_validated`; that would need TradingView alerts kept running, or a
   new promotion rule, registered before use.
-- **Not live yet.** Nothing is posted until the owner writes
-  `data/bridge.env` (URL and secret, never in the repo); until then each
-  signal is logged as `not_configured` and pushed via ntfy. The collector
-  needs a rebuild for the chaining (main.py changed).
+- **Live from 2026-12-22.** `data/bridge.env` (owner's, gitignored) holds
+  the webhook URL and secret, with `BRIDGE_SECRET_IN=json:secret`: davesbridge
+  checks the JSON field `secret`, strips it, dedups on the rest of the body
+  and logs that body verbatim, with no check on `side`, so exits go as
+  `"side": "exit"`. The collector was rebuilt at 01:33 UTC; signals post from
+  the first hourly fetch after that.
+- **Both sources are kept on a shared bar.** An engine body differs from a
+  TradingView body for the same bar by `source`, `bar` and `code_hash`, so
+  davesbridge's dedup never merges them: both are stored. `paper.py` then
+  reconciles the TradingView alert as before and records the engine signal
+  as the forward signal.
 
 ---
 
