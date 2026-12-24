@@ -743,7 +743,7 @@ are separate registrations that count against the family.
 - [ ] **P13A.2 Evaluator.** `app/event_drift.py` (P13.2's evaluator): tests on hand-built events with known answers (09:30 and 16:00 timing, the exclusions, beta, overlapping positions, the worst case, the run-time price check, the stop rule).
 - [ ] **P13A.3 The test.** Commit the code, run once on the snapshot, write the finding, stop and report.
 
-## 8m. Phase 17 — Playbox: quarantined search, judged only forward  (written 2026-12-24; DRAFT, awaiting the owner's approval)
+## 8m. Phase 17 — Playbox (crypto, judged only forward) and list journeys (stocks and ETFs)  (written 2026-12-24; DRAFT, awaiting the owner's approval)
 
 **Owner's request (2026-12-24):** a sandbox that takes the strategies we have,
 tries them on other intervals and in combination, always tries to beat its
@@ -821,9 +821,60 @@ budget in `optimizer.DECLARED_BUDGETS`, and the adversary.
 **Compute.** About 300 backtests a week at under a second each, plus a daily
 forward pass of seconds per version.
 
+### 8m part B — List journeys: stocks and ETFs that made a list  (owner's request 2026-12-24; same draft)
+
+**Request:** for every name that made one of our lists, show when it made
+the list, how it rode while on it (Bull / Flat / Bear), and whether there
+were tell-tale signs it was about to make it. Exploratory and display only:
+nothing here selects, trades or alerts.
+
+**Lists covered.** The trade windows (POSITION, SWING), the stock screens
+(momentum, value_quality, insider_cluster) and the ETF momentum screen.
+
+**History, in two kinds, always labelled apart.**
+- *Recorded*: what the jobs stored at the time. Trade windows since the close
+  of 2026-11-27, stock screens from the watchlist's added/lapsed dates, and
+  the ETF screen from now on (it keeps only its latest ranking today, so the
+  job will start keeping each week's).
+- *Reconstructed*: each list re-scored as of every past close from 2017 on,
+  with bars and SEC filings dated on or before that close, which is how the
+  trade windows already score a missed day. It is labelled "reconstructed:
+  today's S&P 100 and today's ETF list, so names that later shrank or
+  vanished are missing and winners are over-represented".
+
+**Per stint** (one stay on one list: entry close to exit close).
+- **When:** entry and exit dates, sessions on the list, and the rule or rank
+  that took it off.
+- **How it rode:**
+  - return against SPY over the stay, and the largest drop from a peak;
+  - the name's own 200-day state each day (the same fixed Bull / Flat / Bear
+    rule as the market trend strip), shown as a coloured strip;
+  - the share of days in each state, and the state at entry and at exit.
+- **Run-up:** the 60 sessions before entry.
+  - the order in which its rules turned green, and which one was last;
+  - the days spent as a near-miss;
+  - its trend state, and how each rule's margin moved, using the windows'
+    existing arrows.
+
+**Tell-tale signs, counted honestly.** A "sign" is reported only against a
+base rate. Each run-up feature (for example "last rule to turn green was P5",
+"Bull for 20 sessions", "near-miss 5+ days") is shown as "seen before X % of
+entries" next to "seen in Y % of near-miss stretches that never entered".
+Without that comparison every common pattern looks predictive. A sign that
+looks strong is a hypothesis for its own registration, never an alert or a
+list rule.
+
+**Walls.**
+- Own tables: `lj_stints`, `lj_runup` and `lj_features`, plus the ETF
+  screen's kept weekly rankings.
+- The lists' rules, the windows, the screens and the baskets are unchanged.
+- Dashboard panel "List journeys — descriptive, not advice". No text names
+  an instrument to buy or sell.
+
 - [ ] **P17.0 Approval** of this section and its DECISION_LOG case.
 - [ ] **P17.1** `playbox.py` (round, freeze, forward scoring, purge) with tests for every wall and rule.
 - [ ] **P17.2** job `playbox` in JOB_SPECS (collector rebuild), panel and explain entries.
+- [ ] **P17.3** list journeys: recorded stints, reconstructed history from 2017 (restartable, batched, scratch copy first), run-ups and base rates, panel.
 
 ## 9. Not in scope (and why)
 
