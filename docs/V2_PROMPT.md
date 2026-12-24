@@ -743,6 +743,88 @@ are separate registrations that count against the family.
 - [ ] **P13A.2 Evaluator.** `app/event_drift.py` (P13.2's evaluator): tests on hand-built events with known answers (09:30 and 16:00 timing, the exclusions, beta, overlapping positions, the worst case, the run-time price check, the stop rule).
 - [ ] **P13A.3 The test.** Commit the code, run once on the snapshot, write the finding, stop and report.
 
+## 8m. Phase 17 — Playbox: quarantined search, judged only forward  (written 2026-12-24; DRAFT, awaiting the owner's approval)
+
+**Owner's request (2026-12-24):** a sandbox that takes the strategies we have,
+tries them on other intervals and in combination, always tries to beat its
+earlier self, and purges versions that keep underperforming forward.
+
+**Why it needs this shape.** Searching history until something beats the last
+best always succeeds in-sample, and the best of many tries is mostly luck
+(F9, F11, F16: every search here came up empty once trials were counted).
+So the playbox may search history freely, but **nothing it finds is evidence,
+and "better than its earlier self" is judged only on candles that arrived
+after a version was frozen.**
+
+**Scope.**
+- Data: hourly crypto candles in forge.db for BTC, ETH, SOL and XRP, run at
+  1h, 4h and 1d (the engine aggregates hourly bars). No ETFs or stocks.
+- Strategies: every registered family (core, smrt_v41, squeeze), random cfgs
+  from each family's own sampler, plus combinations: books of 2-3 live
+  playbox versions, equal capital, any pair or interval.
+- Costs: the engine's fees and slippage as configured. Nothing else changes in
+  the engine.
+
+**Weekly round** (job `playbox`, Sundays 20:00 UTC).
+1. 300 trials: 240 single strategies, 60 combinations.
+2. Each trial is scored on history only up to the freeze time, by one fixed
+   criterion: Sharpe of daily equity returns over the trailing 3 years,
+   at least 30 trades.
+3. The round's best trial is frozen as version vN: cfg or members, code hash,
+   freeze time, the round's trial count and the cumulative count. One new
+   version a week. Every trial is written to `playbox_trials`, best or not.
+
+**Forward scoreboard** (daily, inside the job's daily pass).
+- Each live version is run by the engine on candles after its freeze time
+  only. There is no posting to davesbridge and nothing is written to the
+  paper tables.
+- Reported per version: forward net %, Sharpe of daily returns, trades, max
+  drawdown, and its benchmark over the same window (buy-and-hold of its pair;
+  equal-weight hold for a combination). Leaderboard order: forward return
+  minus benchmark.
+- **"Beats its earlier self"** is reported as two numbers.
+  - The share of versions that beat their predecessor on the window both have
+    been forward.
+  - A sign test on that share: it says whether the search is improving or
+    just churning.
+
+**Self-purge** (weekly, before the round; fixed now, never tuned). A version is
+retired when either:
+- it has at least 8 weeks and 10 trades forward, and at each of the last 4
+  weekly checks its forward return was below its benchmark and below zero; or
+- its forward drawdown passes 25 %.
+
+At most 26 versions are live. When a new one needs a slot, the live version
+with the lowest forward excess among those with 8 weeks or more is retired.
+A retired version stops being scored and leaves the leaderboard. Its rows,
+reason and date stay in the ledger: failures are never deleted, and the
+trial count includes them.
+
+**Walls** (each one enforced by a test).
+- Own tables only: `playbox_trials`, `playbox_versions`, `playbox_forward`,
+  `playbox_checks`. Writes go through a connection fenced to those tables.
+- Never writes `candidates`, `strategies`, lineage, paper tables or
+  `signals_log`. Never posts to davesbridge. Only web.py imports it.
+- Its trials are not candidates and do not change A2's N for candidates;
+  they are counted in its own ledger, shown on its panel.
+- Dashboard panel "Playbox — exploration, not evidence". No text names an
+  instrument to buy or sell.
+
+**No automatic graduation.** If the owner wants to trade a version that has
+done well forward (at least 26 weeks), it must be registered fresh as an N = 1
+forward test with its own clock. Its playbox record and the playbox's trial
+count are cited in that registration. They are not the evidence.
+
+**Unchanged.** The forward tests #3214, #4027 and #5833, the P10.5 test, every
+budget in `optimizer.DECLARED_BUDGETS`, and the adversary.
+
+**Compute.** About 300 backtests a week at under a second each, plus a daily
+forward pass of seconds per version.
+
+- [ ] **P17.0 Approval** of this section and its DECISION_LOG case.
+- [ ] **P17.1** `playbox.py` (round, freeze, forward scoring, purge) with tests for every wall and rule.
+- [ ] **P17.2** job `playbox` in JOB_SPECS (collector rebuild), panel and explain entries.
+
 ## 9. Not in scope (and why)
 
 | APEX section | status | reason |
