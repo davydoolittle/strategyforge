@@ -550,6 +550,26 @@
    "updated": "hourly, after each candle top-up"
   }
  },
+ "panel_journeys": {
+  "term": "List journeys",
+  "remember": "When names made our lists, how they rode, and run-up signs against a base rate.",
+  "plain": "One row per stay on a list, with its return against SPY and a Bull / Flat / Bear strip. Signs before entries are shown beside the same signs before near-misses that never got on. Descriptive, not advice.",
+  "provenance": {
+   "from": "tw_scores, watchlist, screen.json and candles in forge.db; lj_* tables",
+   "made_by": "list_journeys.py",
+   "updated": "daily"
+  }
+ },
+ "panel_playbox": {
+  "term": "Playbox",
+  "remember": "A walled-off weekly search on the crypto pairs, judged only on later candles.",
+  "plain": "Each Sunday the best of 300 tries on history is frozen; only its return after the freeze counts. Weak versions are retired, never deleted. Exploration, not evidence.",
+  "provenance": {
+   "from": "candles in forge.db; playbox_* tables",
+   "made_by": "playbox.py",
+   "updated": "weekly round Sundays 20:00 UTC, forward marks daily"
+  }
+ },
  "panel_status": {
   "term": "System status",
   "remember": "Lights showing whether each part of the system is running now.",

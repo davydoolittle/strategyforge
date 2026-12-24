@@ -857,6 +857,18 @@
   "how_to_read_this_panel": "Pick a forward test and a span. Arrows are paper entries, dots are exits with their reason (stop, trail, target, opposite) and P&L. The newest candle may still be forming. Nothing here is advice: the markers are past paper trades.",
   "source": "app/web.py /api/candles from forge.db candles (Coinbase, hourly), paper_positions (paper.py, hourly) and signals_log (live_signals.py, after each candle top-up); chart: TradingView Lightweight Charts 5.4.0"
  },
+ "panel_journeys": {
+  "what_it_is": "Every stock or ETF that made one of our lists: the day it got on, the day it came off, how it did against SPY meanwhile, and whether its own trend was Bull, Flat or Bear each day. Recorded rows are what the jobs stored at the time; reconstructed rows re-score each list as of past closes from 2017.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Pick a list. Each row is one stay; the coloured strip is its trend each day on the list. The lower table counts run-up signs before entries next to the same signs before near-misses that never got on: only a clear gap is interesting. Reconstructed rows favour survivors. Nothing here is advice.",
+  "source": "app/list_journeys.py (V2_PROMPT 8m part B; lj_* tables in forge.db, daily job) from trade_windows.py, screens.py, screen.py and market_trend.py"
+ },
+ "panel_playbox": {
+  "what_it_is": "A walled-off sandbox that each Sunday tries 300 random strategy settings and combinations on the four crypto pairs at 1h, 4h and 1d, and freezes the best one on history as a new version. Each version is then scored only on candles that arrived after it was frozen.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Skip the history Sharpe: the best of hundreds of tries is mostly luck. Read the forward columns: return since the freeze against holding the same coin. Retired versions stay listed with the rule that retired them. Nothing here is a trade or a validated strategy.",
+  "source": "app/playbox.py (V2_PROMPT 8m; playbox_* tables in forge.db, weekly round Sundays 20:00 UTC, daily forward pass)"
+ },
  "panel_status": {
   "what_it_is": "A row of lights showing whether each part of the system is running right now: the collector, its data, the signal sender, davesbridge, the stock data and this dashboard.",
   "traditional_reading": "n/a",

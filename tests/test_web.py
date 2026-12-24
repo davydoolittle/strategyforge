@@ -258,6 +258,19 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(self.get("/api/candles/2?days=x")[0], 400)
         self.assertEqual(self.get("/api/candles/2?days=9999")[1]["days"], 180)
 
+    def test_playbox_and_journeys_panels(self):
+        st, body = self.get("/api/playbox")
+        self.assertEqual(st, 200)
+        self.assertEqual(body["label"], "Playbox: exploration, not evidence")
+        self.assertIn("no round yet", body["missing"])
+        st, body = self.get("/api/journeys?list=etf&kind=recorded&ticker=SPY")
+        self.assertEqual(st, 200)
+        self.assertEqual((body["list"], body["stints"]), ("etf", []))
+        self.assertIn("descriptive, not advice", body["label"])
+        self.assertEqual(self.get("/api/journeys?list=nope")[0], 400)
+        self.assertEqual(self.get("/api/journeys?kind=x")[0], 400)
+        self.assertEqual(self.get("/api/journeys?ticker=AA;--")[0], 400)
+
     def test_screen(self):
         st, body = self.get("/api/screen")
         self.assertEqual(st, 200)

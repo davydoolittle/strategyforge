@@ -86,10 +86,12 @@ def universe(conn):
                   "entered": [], "left": [], "liquidity_rank": {}}
 
 
-def closes(conn, symbol, n):
-    """The latest n daily closes, oldest first, as (ts, close)."""
+def closes(conn, symbol, n, as_of_ts=None):
+    """The latest n daily closes (at or before as_of_ts, default all), oldest
+    first, as (ts, close). as_of_ts serves P17.3's reconstruction only."""
     rows = conn.execute("SELECT ts, close FROM candles WHERE pair=? AND session='us_equity'"
-                        " AND close > 0 ORDER BY ts DESC LIMIT ?", (symbol, n)).fetchall()
+                        " AND close > 0 AND ts <= ? ORDER BY ts DESC LIMIT ?",
+                        (symbol, 10 ** 12 if as_of_ts is None else as_of_ts, n)).fetchall()
     return rows[::-1]
 
 
@@ -118,12 +120,14 @@ def n_extreme(n):
     return max(1, round(n * EXTREME_PCT / 100)) if n >= 2 else 0
 
 
-def compute(conn):
+def compute(conn, as_of_ts=None):
+    """as_of_ts (P17.3 list journeys): rank on closes up to then, over today's
+    list; the weekly job never passes it."""
     need = max(max(HORIZONS.values()), VOL_DAYS) + 1
     rows, skipped = [], []
     syms, info = universe(conn)
     for sym in syms:
-        series = closes(conn, sym, need)
+        series = closes(conn, sym, need, as_of_ts)
         m = metrics(series)
         if m is None:
             skipped.append({"symbol": sym, "bars": len(series), "why": f"fewer than {need} daily bars"})

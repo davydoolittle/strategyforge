@@ -61,6 +61,9 @@
   .b-PASSED, .b-ACCEPTED, .b-pass { background: #183326; color: var(--good); }
   .b-none { background: #22272f; color: var(--muted); }
   .b-soft { background: #3a3020; color: var(--warn); }
+  .lj-strip { font-family: monospace; font-size: 10px; letter-spacing: -1px; white-space: nowrap; }
+  .lj-B { color: var(--good); } .lj-F { color: var(--warn); } .lj-R { color: var(--bad); }
+  h3.sub3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 12px 0 4px; }
   .tree ul { list-style: none; margin: 0; padding-left: 18px; border-left: 1px dashed var(--line); }
   .tree > ul { padding-left: 0; border: 0; }
   .tree li { padding: 4px 0; }
@@ -274,6 +277,23 @@
       <label>days <select id="fc-days"><option>7</option><option selected>30</option><option>90</option><option>180</option></select></label></div>
     <div id="fc-chart" class="fc-chart"></div>
     <div id="fc-foot" class="muted"></div>
+  </section>
+
+  <section class="wide">
+    <h2 data-g="panel_journeys">List journeys — descriptive, not advice <small id="lj-meta">when names made our lists, how they rode, and run-up signs against a base rate (list_journeys.py)</small></h2>
+    <div class="controls"><label>list <select id="lj-list"><option>position</option><option selected>swing</option><option>momentum</option><option>value_quality</option><option>insider_cluster</option><option>etf</option></select></label>
+      <label>history <select id="lj-kind"><option value="">both</option><option value="recorded">recorded</option><option value="reconstructed">reconstructed</option></select></label>
+      <label>ticker <input id="lj-ticker" size="7" placeholder="all"></label></div>
+    <div class="scroll"><table id="lj-stints"><thead></thead><tbody></tbody></table></div>
+    <h3 class="sub3">Run-up signs: before entries vs before near stretches that never entered (reconstructed)</h3>
+    <div class="scroll"><table id="lj-feats"><thead></thead><tbody></tbody></table></div>
+    <div id="lj-foot" class="muted"></div>
+  </section>
+
+  <section class="wide">
+    <h2 data-g="panel_playbox">Playbox — exploration, not evidence <small id="pb-meta">quarantined weekly search, judged only on candles after each freeze (playbox.py)</small></h2>
+    <div class="scroll"><table id="playbox"><thead></thead><tbody></tbody></table></div>
+    <div id="pb-foot" class="muted"></div>
   </section>
 
   <section class="wide">
@@ -552,6 +572,69 @@ async function loadCandles() {
     + ` · ${sent} engine signal${sent === 1 ? "" : "s"} logged in this window`
     + (d.forming_ts ? ` · the last candle (${new Date(d.forming_ts * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC) may still be forming` : "")
     + " · display only: markers are past paper trades, not instructions";
+}
+
+/* ---------------- list journeys (P17.3) ---------------- */
+function ljStrip(s) {
+  const runs = [];
+  for (const ch of s || "") {
+    if (runs.length && runs[runs.length - 1][0] === ch) runs[runs.length - 1][1]++; else runs.push([ch, 1]);
+  }
+  const scale = Math.max(1, Math.ceil((s || "").length / 60));      // at most ~60 marks per row
+  return el("span", { class: "lj-strip", title: "each mark ~" + scale + " session(s): green Bull, yellow Flat, red Bear" },
+    ...runs.map(([ch, n]) => el("span", { class: "lj-" + ch }, "\u2588".repeat(Math.max(1, Math.round(n / scale))))));
+}
+async function loadJourneys() {
+  const q = new URLSearchParams({ list: $("lj-list").value, kind: $("lj-kind").value, ticker: $("lj-ticker").value.trim() });
+  let d;
+  try { d = await api(`/api/journeys?${q}`); } catch (e) { fail($("lj-stints").tBodies[0], e); return; }
+  const pc = (v) => v === null || v === undefined ? "–" : pct1(v, 100);
+  const ru = (s) => {
+    const r = s.runup;
+    if (!r) return s.kind === "recorded" ? "see the reconstructed row" : "first scored day: no run-up";
+    const bits = [`${r.days_near} days one step away`];
+    if (r.last_rules && r.last_rules.length) bits.push(`last to turn green: ${r.last_rules.join(", ")}`);
+    if (r.best_rank) bits.push(`best rank before ${r.best_rank}`);
+    if (r.days_listed_before) bits.push(`re-entry (${r.days_listed_before} days listed before)`);
+    if (r.trend_days) bits.push(`trend B${r.trend_days.Bull}/F${r.trend_days.Flat}/R${r.trend_days.Bear}`);
+    return bits.join(" · ");
+  };
+  fillTable($("lj-stints"), [
+    ["name", (s) => s.ticker, true], ["history", (s) => el("span", { class: "badge " + (s.kind === "recorded" ? "b-pass" : "b-none") }, s.kind), true],
+    ["entry", (s) => s.entry, true], ["exit", (s) => s.exit || "still on", true], ["sessions", (s) => fmt(s.sessions, 0)],
+    ["return %", (s) => pc(s.ret)], ["SPY %", (s) => pc(s.spy_ret)], ["vs SPY %", (s) => pc(s.excess)],
+    ["worst drop %", (s) => fmt(s.max_dd === null ? null : 100 * s.max_dd, 1)],
+    ["Bull/Flat/Bear while on", (s) => ljStrip(s.strip), true],
+    ["why it left", (s) => s.exit_reason || "", true], ["run-up", ru, true],
+  ], d.stints, d.missing || "no stints for this choice");
+  const share = (k, n) => n ? `${k}/${n} (${Math.round(100 * k / n)} %)` : "–";
+  fillTable($("lj-feats"), [
+    ["sign", (f) => f.label, true], ["before entries", (f) => share(f.k_entries, f.n_entries)],
+    ["before stretches that never entered", (f) => share(f.k_stretches, f.n_stretches)],
+  ], d.features, d.list === "value_quality" ? "value_quality is recorded only: its ratios cannot be re-scored as of a past date" : "no base rates yet");
+  const span = d.recon_span && d.recon_span[0] ? ` · reconstructed ${d.recon_span[0]} to ${d.recon_span[1]}` : "";
+  $("lj-foot").textContent = `showing the newest ${d.stints.length} stints${span} · ${d.bias}`
+    + " · a sign means something only if it differs clearly between the two columns, and then it is a hypothesis for its own registration, not an alert. Descriptive, not advice.";
+}
+
+/* ---------------- playbox (P17) ---------------- */
+async function loadPlaybox() {
+  let d;
+  try { d = await api("/api/playbox"); } catch (e) { fail($("playbox").tBodies[0], e); return; }
+  const what = (v) => v.kind === "combo" ? `book of v${(v.members || []).join(" + v")}` : `${v.family} ${v.pair} ${v.tf}`;
+  const f = (v, k) => v.forward ? v.forward[k] : null;
+  fillTable($("playbox"), [
+    ["version", (v) => `v${v.id}`, true], ["status", (v) => el("span", { class: "badge " + (v.status === "live" ? "b-soft" : "b-none") }, v.status), true],
+    ["what", what, true], ["frozen", (v) => dateOf(v.freeze_ts), true],
+    ["history Sharpe", (v) => fmt(v.hist_sharpe, 2)],
+    ["forward %", (v) => pct1(f(v, "total_pct"))], ["hold %", (v) => pct1(f(v, "bench_pct"))],
+    ["excess %", (v) => pct1(v.excess_pct)], ["fwd trades", (v) => fmt(f(v, "n_trades"), 0)],
+    ["fwd max dd %", (v) => fmt(f(v, "dd_pct"), 1)], ["note", (v) => v.retired_reason ? `retired ${v.retired_at}: ${v.retired_reason}` : "", true],
+  ], d.versions, d.missing || "no versions yet");
+  const im = d.improving;
+  $("pb-foot").textContent = `${d.trials_total} trials in the ledger · ${d.live ?? 0} live, ${d.retired ?? 0} retired`
+    + (im && im.n ? ` · beats its predecessor ${im.beat} of ${im.n} (sign test p ${fmt(im.sign_p, 2)})` : " · beats its predecessor: not enough shared forward days yet")
+    + " · history Sharpe is the best of many tries, mostly selection; only forward columns count, and nothing here is a trade.";
 }
 
 /* ---------------- jobs ---------------- */
@@ -1158,7 +1241,7 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadStatus(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadScreen(),
+  await Promise.all([loadGlossary(), loadStatus(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadJourneys(), loadPlaybox(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();
@@ -1166,6 +1249,7 @@ async function boot() {
 for (const k of ["tf", "family", "passed", "reported", "limit"]) $("f-" + k).addEventListener("change", loadCands);
 $("p-strat").addEventListener("change", loadPaper);
 for (const k of ["fc-strat", "fc-days"]) $(k).addEventListener("change", loadCandles);
+for (const k of ["lj-list", "lj-kind", "lj-ticker"]) $(k).addEventListener("change", loadJourneys);
 new MutationObserver(() => decorate(document)).observe(document.querySelector("main"), { childList: true, subtree: true });
 boot();
 </script>

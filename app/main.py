@@ -117,6 +117,15 @@ JOB_SPECS = [
     # candle_pass right after the hourly top-up commits, with the pairs that
     # succeeded (live_signals.py)
     ("live_signals", AFTER_CANDLES, "live_signals.py", 600),
+    # Phase 17 (V2_PROMPT 8m): the quarantined playbox. Its own tables only,
+    # never a candidate, lineage entry or posted signal. The Sunday round
+    # marks forward, applies the fixed purge rule, runs 300 trials (~1 min)
+    # and freezes one version; the daily pass marks every live version.
+    ("playbox", "sun@20:00", "playbox.py --round", 1800),
+    ("playbox_forward", "1d", "playbox.py --forward", 1800),
+    # P17.3 list journeys: keep the ETF ranking, score new closes as of then,
+    # rebuild stints, run-ups and base rates. Own lj_* tables only.
+    ("list_journeys", "1d", "list_journeys.py --refresh", 3600),
 ]
 # Jobs taken out of JOB_SPECS. Their rows stay in the jobs table as the record;
 # the scheduler skips any name not in JOB_SPECS and the dashboard hides these.

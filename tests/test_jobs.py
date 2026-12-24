@@ -95,6 +95,9 @@ class TestInterval(unittest.TestCase):
         self.assertEqual(set(main.RETIRED_JOBS) & set(names), set())
         self.assertEqual(names["screen"], ("mon@06:00", "screen.py --notify"))
         self.assertEqual(names["patterns"], ("sun@22:00", "patterns.py --refresh"))
+        self.assertEqual(names["playbox"], ("sun@20:00", "playbox.py --round"))          # P17, 8m
+        self.assertEqual(names["playbox_forward"], ("1d", "playbox.py --forward"))
+        self.assertEqual(names["list_journeys"], ("1d", "list_journeys.py --refresh"))
         # the ETF bar refresh is scheduled to finish (timeout included) before the screen
         sched = {n: (main.parse_schedule(iv)[1], t) for n, iv, _, t in main.JOB_SPECS}
         (pd, ph, pm), ptimeout = sched["patterns"]

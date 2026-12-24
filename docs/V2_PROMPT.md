@@ -743,7 +743,7 @@ are separate registrations that count against the family.
 - [ ] **P13A.2 Evaluator.** `app/event_drift.py` (P13.2's evaluator): tests on hand-built events with known answers (09:30 and 16:00 timing, the exclusions, beta, overlapping positions, the worst case, the run-time price check, the stop rule).
 - [ ] **P13A.3 The test.** Commit the code, run once on the snapshot, write the finding, stop and report.
 
-## 8m. Phase 17 — Playbox (crypto, judged only forward) and list journeys (stocks and ETFs)  (written 2026-12-24; DRAFT, awaiting the owner's approval)
+## 8m. Phase 17 — Playbox (crypto, judged only forward) and list journeys (stocks and ETFs)  (written 2026-12-24; approved by the owner as written 2026-12-24, parts A and B)
 
 **Owner's request (2026-12-24):** a sandbox that takes the strategies we have,
 tries them on other intervals and in combination, always tries to beat its
@@ -871,10 +871,27 @@ list rule.
 - Dashboard panel "List journeys — descriptive, not advice". No text names
   an instrument to buy or sell.
 
-- [ ] **P17.0 Approval** of this section and its DECISION_LOG case.
-- [ ] **P17.1** `playbox.py` (round, freeze, forward scoring, purge) with tests for every wall and rule.
-- [ ] **P17.2** job `playbox` in JOB_SPECS (collector rebuild), panel and explain entries.
-- [ ] **P17.3** list journeys: recorded stints, reconstructed history from 2017 (restartable, batched, scratch copy first), run-ups and base rates, panel.
+- [x] **P17.0 Approval.** *(approved by the owner as written, 8m parts A and B, 2026-12-24.)*
+- [x] **P17.1** `playbox.py` (round, freeze, forward scoring, purge) with tests for every wall and rule. *(2026-12-24.)*
+  - Build notes:
+    - A fifth table, `playbox_rounds`, holds one row per round: seed, counts and the frozen version. It makes a round restartable and skipped once done.
+    - Combinations are drawn from live **single** versions only.
+    - Forward return = (realised + unrealised P&L) / initial capital, on trades whose signal is at or after the freeze.
+    - Purge drawdown is measured on that forward equity path, at daily resolution.
+    - Rehearsed on a scratch copy: 300 trials in about 50 s; on today's data about a third met the 30-trade floor.
+- [x] **P17.2** jobs `playbox` (Sundays 20:00 UTC, `--round`) and `playbox_forward` (daily) in JOB_SPECS, the Playbox panel (`/api/playbox`), explain and glossary entries. *(2026-12-24; needs a collector rebuild.)*
+- [x] **P17.3** list journeys: recorded stints, reconstructed history from 2017 (restartable, batched, scratch copy first), run-ups and base rates, panel. *(2026-12-24; `list_journeys.py`, daily job `list_journeys`, `/api/journeys`.)*
+  - Build notes, where the build is narrower or more specific than the text above:
+    - **value_quality is recorded only.** Its ratios (`fundamentals.derive`) read the latest facts and have no as-of path.
+    - **insider_cluster is reconstructed from 2023-05-29 only**, by transaction date. `insider_txns` starts on 2023-04-28.
+    - **"Listed" and "one step away" per list:**
+      - trade windows: ranked top 10; one step away = eligible and 4 or 5 of 5, not listed (swing too);
+      - momentum: the screen's picks; one step away = the top 2k not picked;
+      - ETF: rank 1-15, the pushed top; one step away = rank 16-30.
+    - **Two more tables,** `lj_scores` (each reconstructed day's scores) and `lj_days` (done days, for restarts).
+    - **The screens took an optional as-of cut:** `screen.closes`/`compute(as_of_ts=)` and `screens.momentum_ranked`. With no cut, the output is unchanged (tested).
+    - **Base-rate features are fixed in the module's docstring.**
+    - **The reconstruction reproduces the recorded trade-window lists** for the recorded closes checked on the scratch copy.
 
 ## 9. Not in scope (and why)
 

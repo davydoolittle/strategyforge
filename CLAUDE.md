@@ -74,4 +74,14 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
 - P9.5 trade windows (display and journal only): `trade_windows.py` (POSITION P1-P5, SWING S1-S5, near-misses, trend arrows, paper baskets), `journal.py` (marked trades, daily status), `screens_report.py` (monthly reports; at six months a FINDINGS entry in data/reports, appended from claude-dev with `--append-findings`). All inside the daily `tracker` job. Baskets' forward record starts at the close of 2026-11-27. Day trading declined for this data. The fenced web connection writes only `watchlist` and `trades_journal`.
 - Governance: `docs/RESEARCH_BACKLOG.md` (ideas, not approvals; declared lists and thresholds), `docs/DECISION_LOG.md` (one dated line per decision); declined directions in V2_PROMPT §9.
 - P10.5 forward test (approved 2026-11-27): month-end Treasury exposure vs cash, IEF and TLT, from 2026-12, one verdict at 72 months (2032-11), PSR >= 0.975 each; `treasury_month_end.py --forward` prints readings for the record and refuses a verdict before month 72. Do not re-tune or stop it early.
+- Phase 17 (V2_PROMPT §8m, approved 2026-12-24):
+  - **Playbox** (`playbox.py`): a quarantined weekly search on the four crypto pairs at 1h, 4h and 1d, with 300 trials a round.
+    - It writes only to its `playbox_*` tables, through a fenced connection, and never feeds candidates, lineage, paper or the bridge.
+    - Each frozen version is judged only on candles after its freeze.
+    - The fixed purge rule retires versions and never deletes them.
+    - Its trials are not in A2's N; they are counted in its own ledger.
+    - A version worth trading needs a fresh N = 1 registration.
+  - **List journeys** (`list_journeys.py`): when names made the trade windows, the stock screens or the ETF screen, how they rode, and run-up signs against near-misses that never entered.
+    - Descriptive only; `lj_*` tables.
+    - Reconstructed history uses today's S&P 100 and ETF list, so it favours survivors.
 - Failures are never deleted: every trial counts in A2's N.

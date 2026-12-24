@@ -48,23 +48,32 @@ SCREENS = {
 }
 
 
-def momentum(conn, symbols):
-    """[(symbol, trigger values)] best first."""
+def momentum_ranked(conn, symbols, as_of_ts=None):
+    """(picks, ranking, hot): picks as momentum() returns them; ranking every
+    scored (symbol, metrics) best first; hot the reversal-excluded symbols.
+    as_of_ts (P17.3 list journeys) cuts bars to then; the daily job never passes it."""
     need = max(SC.HORIZONS.values()) + 1
     scored = []
     for s in symbols:
-        m = SC.metrics(SC.closes(conn, s, need))
+        m = SC.metrics(SC.closes(conn, s, need, as_of_ts))
         if m and m.get("vol_adj_12m") is not None:
             scored.append((s, m))
     if not scored:
-        return []
+        return [], [], set()
     n = len(scored)
     k = max(1, round(n * MOMENTUM_DECILE))
-    top = sorted(scored, key=lambda x: (-x[1]["vol_adj_12m"], x[0]))[:k]
+    ranking = sorted(scored, key=lambda x: (-x[1]["vol_adj_12m"], x[0]))
+    top = ranking[:k]
     hot = {s for s, _ in sorted(scored, key=lambda x: (-x[1]["ret_1m"], x[0]))[:max(1, round(n * REVERSAL_PCT))]}
-    return [(s, {"score": round(m["vol_adj_12m"], 3), "ret_12m": round(m["ret_12m"], 4),
-                 "vol_12m": round(m["vol_12m"], 4), "ret_1m": round(m["ret_1m"], 4), "decile_of": n})
-            for s, m in top if s not in hot][:CAP]
+    picks = [(s, {"score": round(m["vol_adj_12m"], 3), "ret_12m": round(m["ret_12m"], 4),
+                  "vol_12m": round(m["vol_12m"], 4), "ret_1m": round(m["ret_1m"], 4), "decile_of": n})
+             for s, m in top if s not in hot][:CAP]
+    return picks, ranking, hot
+
+
+def momentum(conn, symbols):
+    """[(symbol, trigger values)] best first."""
+    return momentum_ranked(conn, symbols)[0]
 
 
 def value_quality(metrics):

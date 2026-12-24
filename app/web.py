@@ -54,6 +54,11 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
                                       paper entry/exit markers and logged engine signals
   /api/status                         P7.9 status strip: collector heartbeat, candles, live signals,
                                       davesbridge health (cached 60 s), equities, this server
+  /api/playbox                        P17 playbox: versions, forward marks, purges, trial count
+                                      (playbox.py; exploration, not evidence)
+  /api/journeys?list=swing&kind=&ticker=
+                                      P17.3 list journeys: stints, ride, run-ups, base rates
+                                      (list_journeys.py; descriptive, not advice)
   /api/screen                         momentum screen (screen.json next to
                                       forge.db, written by screen.py weekly)
   /                                   the dashboard (static/index.html, P7.2)
@@ -94,6 +99,8 @@ import system_status as SS
 BRIDGE_CACHE, BRIDGE_LOCK = {}, threading.Lock()
 import crash_risk as CR
 import autopsy as AU
+import playbox as PB
+import list_journeys as LJ
 import windows as W
 
 PORT = int(os.environ.get("WEB_PORT", "8091"))
@@ -636,6 +643,20 @@ def candles_panel(conn, sid, qs):
     return out
 
 
+def journeys_panel(conn, qs):
+    """P17.3: one list's stints and base rates. ?list=swing&kind=recorded|reconstructed&ticker=AAPL"""
+    lst = qs.get("list") or "swing"
+    if lst not in LJ.LISTS:
+        raise HttpError(400, f"list must be one of {', '.join(LJ.LISTS)}")
+    kind = qs.get("kind") or None
+    if kind not in (None, "", "recorded", "reconstructed"):
+        raise HttpError(400, "kind must be recorded or reconstructed")
+    ticker = qs.get("ticker") or None
+    if ticker and not re.fullmatch(r"[A-Za-z.\-]{1,10}", ticker):
+        raise HttpError(400, "ticker: letters, '.' or '-' only")
+    return LJ.panel(conn, lst, kind or None, ticker or None)
+
+
 def status_strip(conn, now=None, fetch=None):
     """P7.9: the status pills, computed on each load; davesbridge cached 60 s."""
     now = time.time() if now is None else now
@@ -677,6 +698,8 @@ ROUTES = [
     (re.compile(r"^/api/windows$"), lambda c, m, qs, db: windows_panel(c)),
     (re.compile(r"^/api/screen$"), lambda c, m, qs, db: screen_json(db)),
     (re.compile(r"^/api/status$"), lambda c, m, qs, db: status_strip(c)),
+    (re.compile(r"^/api/playbox$"), lambda c, m, qs, db: PB.panel(c)),
+    (re.compile(r"^/api/journeys$"), lambda c, m, qs, db: journeys_panel(c, qs)),
     (re.compile(r"^/api/candles/(\d+)$"), lambda c, m, qs, db: candles_panel(c, int(m.group(1)), qs)),
 ]
 
