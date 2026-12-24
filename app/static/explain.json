@@ -856,5 +856,47 @@
   "traditional_reading": "A candlestick shows one hour: the body runs from open to close, the thin lines reach the high and low.",
   "how_to_read_this_panel": "Pick a forward test and a span. Arrows are paper entries, dots are exits with their reason (stop, trail, target, opposite) and P&L. The newest candle may still be forming. Nothing here is advice: the markers are past paper trades.",
   "source": "app/web.py /api/candles from forge.db candles (Coinbase, hourly), paper_positions (paper.py, hourly) and signals_log (live_signals.py, after each candle top-up); chart: TradingView Lightweight Charts 5.4.0"
+ },
+ "panel_status": {
+  "what_it_is": "A row of lights showing whether each part of the system is running right now: the collector, its data, the signal sender, davesbridge, the stock data and this dashboard.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Green is fine, yellow is late, red looks down, grey means not judged right now (stock data outside market hours). If anything is red, a line underneath says where to look. The page only reads; it cannot restart anything.",
+  "source": "app/system_status.py via app/web.py /api/status, computed each time the page loads"
+ },
+ "status_collector": {
+  "what_it_is": "Is the collector program still running? It writes a 'heartbeat' at the end of every pass of its loop, about every 30 seconds.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Green: a heartbeat in the last minute. Yellow: none for a minute or more, under 15 minutes (a slow pass, or the database busy). Red: none for 15 minutes; the collector has stopped or is stuck. Check with docker ps and docker logs strategyforge.",
+  "source": "app/main.py (heartbeat table in forge.db, rewritten every loop pass)"
+ },
+ "status_candles": {
+  "what_it_is": "How fresh the newest hourly crypto price bar is. The collector fetches Coinbase bars a minute after every hour.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "The age is measured from the start of the newest bar, so up to about an hour is normal. Green up to 75 minutes, yellow up to 3 hours, red beyond. Any pair that lags the others is named.",
+  "source": "app/main.py (candles table in forge.db, Coinbase, hourly)"
+ },
+ "status_live_signals": {
+  "what_it_is": "When the engine last checked the forward-test strategies for a signal, and how many signals it sent to davesbridge in the last week.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "It runs right after each hourly candle fetch, so green means a check in the last 75 minutes, yellow up to 3 hours, red beyond. Most hours have no signal; a count of 0 posted is normal. A red 'not delivered' count means a signal could not be sent.",
+  "source": "app/live_signals.py (signals_log table in forge.db)"
+ },
+ "status_bridge": {
+  "what_it_is": "Is davesbridge, the service that receives trade signals, answering? This page asks its health address once a minute.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Green: it answered. Red: no answer within 3 seconds. 'DRY RUN ON' is shown in amber, never green, on purpose: it means signals are logged and nothing is traded, which is how the system is meant to run. 'DRY RUN OFF' in red would mean real orders are possible.",
+  "source": "https://bridge.davesbridge.xyz/health (asked by app/web.py, cached 60 seconds)"
+ },
+ "status_equities": {
+  "what_it_is": "How fresh the daily US stock prices are. They come from Alpaca once a day through the tracker and filings jobs; nothing fetches stock prices during the day.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Judged only while the US market is open (9:30 to 16:00 New York time, weekdays). Green: the previous trading day's bar is in. Yellow: one day behind. Red: more. Outside market hours it is grey and shows the last bar. Exchange holidays are not known here, so the day after one may show yellow.",
+  "source": "app/tracker.py and app/filings_forward.py (Alpaca daily bars in forge.db candles)"
+ },
+ "status_dashboard": {
+  "what_it_is": "This dashboard's own server: when it started and which code it runs.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "Always green while the page loads. The code id is a short fingerprint of the program files (the containers have no git history); the red Out of date banner says when it differs from the files on disk.",
+  "source": "app/web.py"
  }
 }

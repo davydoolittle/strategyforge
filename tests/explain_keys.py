@@ -38,6 +38,8 @@ def referenced_keys():
     keys |= {row[0] for row in MC.INDICATORS}                                             # web.py: context rows
     with open(os.path.join(APP, "market_context.py")) as f:
         keys |= set(re.findall(r'"key": "([a-z0-9_]+)"', f.read()))                       # web.py: derived rows
+    with open(os.path.join(APP, "system_status.py")) as f:
+        keys |= set(re.findall(r'pill\("([a-z_]+)"', f.read()))                           # status strip pills
     keys |= set(RE.STATES)                                                                # web.py: regime tag
     del MT
     return keys

@@ -52,6 +52,8 @@ POST/DELETE /api/watchlist, below, on a connection fenced to that table):
                                       one fixed 200-day rule; context only
   /api/candles/{strategy_id}?days=30  P4.6: hourly candles of a forward test's pair with its
                                       paper entry/exit markers and logged engine signals
+  /api/status                         P7.9 status strip: collector heartbeat, candles, live signals,
+                                      davesbridge health (cached 60 s), equities, this server
   /api/screen                         momentum screen (screen.json next to
                                       forge.db, written by screen.py weekly)
   /                                   the dashboard (static/index.html, P7.2)
@@ -86,6 +88,10 @@ import market_context as MC
 import market_trend as MT
 import code_version as CV
 WEB_BOOT = CV.fingerprint()            # the code this server loaded; compared with the share on each check
+WEB_STARTED = time.time()
+WEB_HASH = CV.code_hash(WEB_BOOT)
+import system_status as SS
+BRIDGE_CACHE, BRIDGE_LOCK = {}, threading.Lock()
 import crash_risk as CR
 import autopsy as AU
 import windows as W
@@ -630,6 +636,14 @@ def candles_panel(conn, sid, qs):
     return out
 
 
+def status_strip(conn, now=None, fetch=None):
+    """P7.9: the status pills, computed on each load; davesbridge cached 60 s."""
+    now = time.time() if now is None else now
+    result, at = SS.cached_bridge(BRIDGE_CACHE, now, fetch or SS.fetch_bridge, BRIDGE_LOCK)
+    return SS.panel(conn, now, loop_sleep_s=main.LOOP_SLEEP_S, pairs=main.PAIRS, bridge_result=result,
+                    bridge_fetched_at=at, web_started=WEB_STARTED, web_hash=WEB_HASH)
+
+
 def screen_json(db_path):
     """The latest screen.py output. Read from a file, not the DB."""
     path = os.path.join(os.path.dirname(os.path.abspath(db_path)), "screen.json")
@@ -662,6 +676,7 @@ ROUTES = [
     (re.compile(r"^/api/journal$"), lambda c, m, qs, db: journal_panel(c)),
     (re.compile(r"^/api/windows$"), lambda c, m, qs, db: windows_panel(c)),
     (re.compile(r"^/api/screen$"), lambda c, m, qs, db: screen_json(db)),
+    (re.compile(r"^/api/status$"), lambda c, m, qs, db: status_strip(c)),
     (re.compile(r"^/api/candles/(\d+)$"), lambda c, m, qs, db: candles_panel(c, int(m.group(1)), qs)),
 ]
 

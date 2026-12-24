@@ -63,6 +63,7 @@ CANDLE_INTERVAL_S = 3600       # top up candles hourly, CANDLE_SETTLE_S after ea
 CANDLE_SETTLE_S = 60           # P4.6: give Coinbase a minute to finish the bar that just closed
 CONTEXT_INTERVAL_S = 900       # poll context feeds every 15 minutes
 SLOW_INTERVAL_S = 3600         # fear&greed / dominance hourly
+LOOP_SLEEP_S = 30              # pause between loop passes; the heartbeat (P7.9) is judged against it
 
 KRAKEN_PERP_MAP = {
     "PF_XBTUSD": "BTC-USD",
@@ -561,6 +562,17 @@ class JobRunner:
 
 # -------------------------------------------------------------------- main ---
 
+def heartbeat(conn, loop_count, started_at, chash, now=None):
+    """P7.9: one row, rewritten at the end of every loop pass, so the
+    dashboard can tell a running collector from a stopped one."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS heartbeat (
+        role TEXT PRIMARY KEY, ts INTEGER, loop_count INTEGER, code_hash TEXT,
+        started_at INTEGER, loop_sleep_s INTEGER)""")
+    conn.execute("INSERT OR REPLACE INTO heartbeat VALUES ('collector', ?, ?, ?, ?, ?)",
+                 (int(time.time() if now is None else now), loop_count, chash, int(started_at), LOOP_SLEEP_S))
+    conn.commit()
+
+
 def candle_due(now, last_candle):
     """The hourly top-up is due CANDLE_SETTLE_S after each top of the hour
     (P4.6: so the bar that just closed is fetched whole, and the forward
@@ -594,11 +606,14 @@ def main():
     log(f"StrategyForge A-1 starting. pairs={PAIRS} backfill_days={BACKFILL_DAYS}")
     warn_if_pairs_env()
     conn = db()
+    chash = "unknown"
     try:                                   # which code this image runs, for the dashboard's stale-code banner
         import code_version
         code_version.record(conn, "collector")
+        chash = code_version.code_hash(code_version.fingerprint())
     except Exception as e:                 # noqa: BLE001 — never stop the collector over it
         safe_record_error(conn, "code-version", e)
+    started_at, loop_count = time.time(), 0
 
     last_candle = 0.0
     last_ctx = 0.0
@@ -656,7 +671,12 @@ def main():
         except Exception as e:
             safe_record_error(conn, "jobs", e)
 
-        time.sleep(30)
+        loop_count += 1
+        try:
+            heartbeat(conn, loop_count, started_at, chash)
+        except Exception as e:             # a held write lock must not stop the loop
+            safe_record_error(conn, "heartbeat", e)
+        time.sleep(LOOP_SLEEP_S)
 
 
 if __name__ == "__main__":

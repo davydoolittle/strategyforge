@@ -43,6 +43,12 @@ def fingerprint(app_dir=APP_DIR):
     return out
 
 
+def code_hash(files):
+    """12-hex digest of a fingerprint: one short id for 'this exact app/'.
+    Neither container has the git history, so this stands in for a commit hash."""
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def ensure_table(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS code_versions (
         role TEXT PRIMARY KEY, recorded_at TEXT, files TEXT)""")

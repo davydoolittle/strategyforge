@@ -95,6 +95,19 @@
   .gauge .v { font-size: 20px; font-weight: 700; text-align: center; margin-top: -4px; }
   .gauge.green .v { color: var(--good); } .gauge.yellow .v { color: var(--warn); } .gauge.red .v { color: var(--bad); }
   .gauge .meta { font-size: 11px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
+  .status-strip { padding: 8px 14px; }
+  .ss-head { font-size: 12px; margin-bottom: 6px; }
+  .ss-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ss-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 14px;
+             padding: 3px 10px; font-size: 12px; background: var(--bg); }
+  .ss-pill .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .ss-pill .lbl { font-weight: 600; }
+  .ss-pill .age, .ss-pill .txt { color: var(--muted); }
+  .dot-green { background: var(--good); } .dot-yellow { background: var(--warn); }
+  .dot-red { background: var(--bad); } .dot-grey { background: var(--muted); }
+  .tone-amber { color: #f59e0b; font-weight: 600; } .tone-bad { color: var(--bad); font-weight: 600; }
+  .tone-muted { color: var(--muted); } .tone-plain { color: var(--text); }
+  .ss-banner { margin-top: 8px; border: 2px solid var(--bad); border-radius: 8px; padding: 6px 12px; background: #2a1414; color: var(--text); }
   .crbadge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--warn); color: var(--warn); margin-top: 3px; }
   .meter { position: relative; margin: 18px 4px 6px; padding-top: 46px; }
   .meter .bar { height: 16px; border-radius: 8px; background: linear-gradient(to right, #4caf7d 0%, #8fbf5a 25%, #d9a441 50%, #d4703f 70%, #b3263b 100%); }
@@ -137,6 +150,11 @@
   </form>
 </header>
 <main>
+  <section class="wide status-strip" aria-label="system status">
+    <div class="ss-head"><span data-g="panel_status">System status</span> <small id="ss-meta" class="muted">read-only, computed on each page load</small></div>
+    <div id="ss-pills" class="ss-pills"></div>
+    <div id="ss-banner" class="ss-banner" hidden></div>
+  </section>
   <div id="codecheck" class="wide codecheck" hidden></div>
   <section class="wide crash-panel">
     <h2 data-g="panel_crash">Systemic crash risk <small id="crash-meta">nine published stress indicators, context only (crash_risk.py)</small></h2>
@@ -1029,6 +1047,21 @@ function crMeter(d) {
     ` · under 35 normal, 35–50 elevated, 50–65 stress, over 65 crisis range · history from ${d.since}`));
 }
 // stale-code banner: shown only when the collector or this server runs older code than the share
+/* ---------------- system status strip (P7.9) ---------------- */
+async function loadStatus() {
+  let d;
+  try { d = await api("/api/status"); } catch (e) { fail($("ss-pills"), e); return; }
+  $("ss-pills").replaceChildren(...d.pills.map((p) => el("span", { class: "ss-pill", title: p.text },
+    el("span", { class: "dot dot-" + p.state }), el("span", { class: "lbl" }, p.label), infoBtn(p.key, p.label),
+    el("span", { class: "txt" }, p.text),
+    ...p.extra.map((x) => el("span", { class: "tone-" + x.tone }, x.text)),
+    el("span", { class: "age" }, "as of " + p.age))));
+  const b = $("ss-banner");
+  b.hidden = d.banner.length === 0;
+  b.replaceChildren(...d.banner.map((t) => el("div", {}, t)));
+  $("ss-meta").textContent = "read-only, computed " + new Date(d.now * 1000).toISOString().slice(11, 16) + " UTC";
+}
+
 async function loadCodeCheck() {
   let d;
   try { d = await api("/api/codecheck"); } catch (e) { return; }
@@ -1125,7 +1158,7 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadScreen(),
+  await Promise.all([loadGlossary(), loadStatus(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();

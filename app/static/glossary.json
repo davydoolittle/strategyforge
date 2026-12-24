@@ -549,5 +549,15 @@
    "made_by": "web.py /api/candles, paper.py, live_signals.py",
    "updated": "hourly, after each candle top-up"
   }
+ },
+ "panel_status": {
+  "term": "System status",
+  "remember": "Lights showing whether each part of the system is running now.",
+  "plain": "Green fine, yellow late, red looks down, grey not judged now. Read-only: the page cannot restart anything.",
+  "provenance": {
+   "from": "heartbeat, candles and signals_log in forge.db, and davesbridge's health address",
+   "made_by": "system_status.py via web.py",
+   "updated": "each page load (davesbridge cached 60 s)"
+  }
  }
 }
