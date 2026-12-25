@@ -191,7 +191,7 @@ def score_tw(conn, day):
         listed = r.get("rank") is not None
         near = not listed and not r.get("excluded") and r.get("passed", 0) >= 4
         out.append((r["window"], day, r["ticker"], int(listed), int(near), r.get("rank"), r.get("passed"),
-                    json.dumps(r.get("failed") or ([] if r.get("passed") != 5 else ["rank > 10"])),
+                    json.dumps(r.get("failed") or ([] if listed or r.get("passed") != 5 else ["rank > 10"])),
                     json.dumps({k: (round(v["slack"], 5) if v["slack"] is not None else None) for k, v in rules.items()})))
     return out
 
