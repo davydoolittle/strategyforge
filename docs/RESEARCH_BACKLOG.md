@@ -22,6 +22,63 @@ closed family's trials keep counting.
 | B10 | Treasury month-end rule, cost-inclusive (hold IEF or TLT in the last five trading days of the month, cash otherwise) vs buy-and-hold | done 2026-11-27 (F25): FAIL vs buy-and-hold; beats cash (information only) | Counts F24 as trial 1 of the family; the effect is published (index extension) and may fade. |
 | B11 | Month-end Treasury exposure vs cash, forward only from 2026-12 | registered (V2_PROMPT P10.5), approved 2026-11-27; forward from 2026-12, verdict at 72 months (2032-11) | F25: beats cash at PSR 0.999+ in history (information only); a forward test would be trial 2 of the family. |
 | B9 | Profitability factor with complete data | not testable now | F23: 58.6% data coverage on free XBRL. |
+| B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | registered (V2_PROMPT 8n, Phase 18), owner's spec 2026-12-30 | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
+
+## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
+
+Owner's spec 2026-12-30, registered as Phase 18 (V2_PROMPT 8n).
+
+**Data.**
+- Coinbase Exchange 15-minute candles for BTC-USD and ETH-USD, from `candles_15m`. Closed bars only.
+- Study window: 2025-01-01 00:00 UTC to 2026-12-29 23:45 UTC (bar open times). It is fixed now and not extended.
+
+**Anchors.** Two session VWAPs, each reset at its anchor:
+- **UTC:** 00:00 UTC every day.
+- **US:** 09:30 America/New_York every calendar day, which is 13:30 UTC in US daylight time and 14:30 UTC otherwise (owner's choice, 2026-12-30). Weekends count: crypto trades every day.
+
+A session runs to the next anchor.
+
+**Definitions.**
+- **VWAP:** typical price (H+L+C)/3, weighted by volume over the session through the current bar.
+- **Bands:** σ is the volume-weighted standard deviation of typical price around VWAP; bands at ±1σ and ±2σ. They are recorded for description only.
+- **ATR(14):** Wilder's ATR on the 15m bars, continuous across sessions.
+- **Side and crossings:** a bar is above VWAP if its close is above, below if its close is below. Crossings = changes of side across the last 16 bars of the session (zeros skipped).
+- **Trend state:** the bar is the 16th or later of its session, at least 12 of the last 16 bars are on one side (75 %), and there are at most 2 crossings. Up if the side is above, down if below.
+
+**Event** (direction d = +1 up, -1 down; one state machine per pair and anchor, reset at each session start):
+- **Armed:** a bar in trend state d.
+- **Extended:** while armed, the bar's far extreme (high for up, low for down) reaches at least 1.0 ATR beyond VWAP. The extension's start is the first bar that left the zone (more than 0.15 ATR beyond VWAP) on the way out.
+- **Event:** the first later bar whose near extreme (low for up, high for down) comes within 0.15 ATR of VWAP, or crosses it. Classified as:
+  - **near-miss:** it did not reach VWAP;
+  - **touch:** it reached VWAP but the close stayed on the trend side;
+  - **penetration:** the close is beyond VWAP.
+- **Abort:** a trend state in the other direction before the return.
+- **Re-arming:** after an event the machine re-arms only from a later bar in trend state and needs a new extension.
+
+**Recorded per event.**
+- **Description:** side, anchor, type, distance travelled (largest excursion, in ATR), bars to return (largest-excursion bar to event bar), pullback/impulse volume ratio (mean volume from the bar after the largest excursion to the event bar, over the mean from the extension start to the largest excursion), retest ordinal (1st, 2nd, 3rd+ event of this session, anchor and direction), penetration depth (in ATR, 0 if none), approach speed ((largest excursion − event-bar distance) / bars to return, ATR per bar), UTC hour, crossings at arming.
+- **Outcomes** in the trend direction, entry at the event bar's close, no costs:
+  - return at +4, +8 and +16 bars: d × (close[i+h] / close[i] − 1);
+  - MFE and MAE over bars i+1 to i+16, in ATR;
+  - VWAP held: no close on the wrong side of the session's VWAP within those 16 bars, counting only bars still in the session.
+
+**Tests.** Two pairs × three horizons (4, 8, 16) × seven hypotheses = 42. Bonferroni: one-sided p < 0.05 / 42 = 0.00119, two-sided for H7.
+
+**De-clustering.** At horizon h, an event is used only if no event already used, on the same pair, opened within the previous h bars. Taken in time order, from the anchors' events pooled; an event bar with the same direction under both anchors counts once. Every test uses this sample, except H6 (below).
+
+| # | hypothesis | test (per pair, per horizon) |
+|---|---|---|
+| H1 | Continuation return after an event > the unconditional return in the trend direction | Mean event return minus the mean d × return over every bar in trend state (either anchor, deduplicated by bar and direction). One-sided z with SE = √(se_events² + se_bars²); se_bars from every h-th trend-state bar. |
+| H2 | First retest > later retests | Ordinal 1 vs 2+. One-sided Welch. |
+| H3 | Declining pullback volume > rising | Ratio < 1 vs ratio ≥ 1. One-sided Welch. |
+| H4 | Slow pullbacks > fast | Approach speed below vs at or above the pair's median. One-sided Welch. |
+| H5 | Near-misses ≥ touches | Near-miss vs touch (penetrations excluded). Tested as near-miss > touch, one-sided Welch. Failing to reject is not evidence of "≥". |
+| H6 | US-anchor events > UTC-anchor events | De-clustered within each anchor separately. Events on the same bar and direction under both anchors are dropped from both groups. One-sided Welch. |
+| H7 | Trend-state strength (crossings at arming) predicts the outcome | Spearman ρ between crossings at arming and return. Two-sided, normal approximation. |
+
+**Reporting.** The full 42-row table becomes FINDINGS F28 whatever it shows: n, means, statistic, p, pass or fail.
+
+**Gate (P18.3).** H1 passes on both pairs at one or more horizons, or no strategy family is built, and that is the finding.
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 

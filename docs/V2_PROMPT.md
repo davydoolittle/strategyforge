@@ -893,6 +893,28 @@ list rule.
     - **Base-rate features are fixed in the module's docstring.**
     - **The reconstruction reproduces the recorded trade-window lists** for the recorded closes checked on the scratch copy.
 
+## 8n. Phase 18 — VWAP bounce on 15m crypto: event study first  (owner's spec 2026-12-30, given as "Phase 10"; renumbered because Phase 10 and P10.1-P10.5 exist)
+
+**Scope.**
+- An event study first, on BTC-USD and ETH-USD 15m.
+- No strategy family until the P18.3 gate passes.
+- The forward tests (#3214, #4027, #5833, P10.5) and the playbox are unchanged.
+
+**Definitions, hypotheses and tests:** RESEARCH_BACKLOG B12, declared before any data was fetched.
+
+- [ ] **P18.1 Data.**
+  - Coinbase Exchange 15m candles for BTC-USD and ETH-USD, 2 years backfilled, into their own table `candles_15m` (`candles_15m.py`).
+  - Batch commits, restartable (§10.9); rehearsed on a scratch database first.
+  - The collector tops it up hourly (job `candles_15m`; main.py changes, rebuild needed).
+- [ ] **P18.2 VWAP event ledger** (`vwap_events.py`, table `vwap_events`): the B12 ledger and its 42 tests, then FINDINGS F28 with the full table, whatever it shows. Stop here for the owner's review.
+- [ ] **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
+  - Build `app/strategies/vwap_bounce.py`, at most 6 parameters: trend_bars, band_touch_atr, confirm (rejection-candle close or reclaim), stop (ATR buffer beyond VWAP), rr_ratio, use_shorts. Add a US-session filter only if H6 held.
+  - Declared budget: 100 trials per pair at 15m, seed 10101.
+  - Run the adversary on every survivor with at least 30 OOS trades.
+  - FINDINGS entry: per-trade SR, ceiling, verdicts.
+
+  If H1 fails the gate, that is the finding and the phase stops.
+
 ## 9. Not in scope (and why)
 
 | APEX section | status | reason |
@@ -923,6 +945,10 @@ Proposed and declined; reopening one needs a written case in DECISION_LOG first.
 | Sentiment or narrative engines, social-media sources | Not licensed or not scrapeable within terms, and they add no independent observations to any test here. |
 | A DCF / valuation-signal module as a strategy input | No evidence in scope; valuation is display only (P9.4 tracker). F23's value factor failed. |
 | Multi-agent personas (bull, bear, analyst roles) | The adversary is the red team; personas add opinions, not tests. |
+| VWAP study on futures (Phase 18) | No futures data here. |
+| Intraday equity VWAP on the IEX feed (Phase 18) | Alpaca's free IEX feed carries about 2-3 % of consolidated volume, so a volume-weighted VWAP from it is not the market's VWAP. |
+| A 15-variant VWAP lab, or optimised "quality scores" for bounces (Phase 18) | Every variant and every weight tried is a trial that cannot be counted honestly. |
+| An ML bounce classifier (Phase 18) | No observations to train on until the B12 ledger exists; if one is ever proposed, it is a registration of its own with a held-out period. |
 
 ---
 
