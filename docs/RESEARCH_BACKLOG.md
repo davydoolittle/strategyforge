@@ -24,6 +24,7 @@ closed family's trials keep counting.
 | B9 | Profitability factor with complete data | not testable now | F23: 58.6% data coverage on free XBRL. |
 | B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | event study done 2026-12-30 (F28): 0 of 42 pass, H1 fails on both pairs, gate not met | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
 | B13 | B12 restricted to long events on a day that is up so far (owner's request after F28) | done 2026-12-30 (F29): 0 of 42 pass, gate not met | Second look after F28: Bonferroni over 84 tests (both sets). |
+| B14 | VWAP study on Nasdaq: QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN on 5m SIP bars, both event sets (below) | registered 2026-12-30 (V2_PROMPT 8n, P18.4) | Third look at the VWAP idea: Bonferroni over all 300 VWAP tests. The five stocks are today's largest, so they are survivor-biased. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -94,6 +95,43 @@ The owner asked, after F28, for the B12 study restricted to trending (upward) da
 - **Pass bar:** Bonferroni over both sets, the 42 tests in F28 plus these 42: one-sided p < 0.05 / 84 = 0.000595 (two-sided for H7) (owner's choice).
 - **Gate:** P18.3 opens only if H1 passes this bar on both pairs at one or more horizons. The strategy would then trade long only, on up-so-far days.
 - **Reporting:** the result is FINDINGS F29, whatever it shows. The F28 tables (`vwap_tests`) are kept; this set goes to `vwap_tests_upday`.
+
+## B14. VWAP event study on Nasdaq: hypothesis list (declared 2026-12-30, before any bar was fetched)
+
+The owner's request after F29. All choices below are the owner's from 2026-12-30.
+
+**Universe** (fixed now):
+- QQQ;
+- the five largest Nasdaq-listed companies by the tracker's market cap on 2026-12-29: AAPL, GOOGL, MSFT, NVDA, AMZN (one share class each).
+
+These are today's winners: the stock results are survivor-biased by construction, and QQQ is not.
+
+**Data.**
+- Alpaca 5-minute bars from the SIP feed (consolidated volume from every US venue), split-adjusted, regular hours only: bars opening 09:30 to 15:55 New York.
+- The free plan serves SIP history except the latest 15 minutes. On 2026-12-01 IEX carried 1.4 % of QQQ's first 15 minutes of volume, which is why the IEX-only direction was declined.
+- Stored in `/data/stocks.db`, table `eq_bars_5m`.
+- Window: event bars from 2016-01-04 to 2026-12-29.
+
+**Rules.** Everything in B12 and B13, in bars, with these changes:
+- One anchor: the regular session, from 09:30 to 16:00 New York.
+- Trend state needs the 16th bar of the session, so it applies from 10:45 New York.
+- Outcomes at +4, +8 and +16 bars (20, 40 and 80 minutes) and MFE/MAE over 16 bars are dropped when they would run past the close, under the existing missing-bar rule.
+- ATR(14) runs continuously across sessions, as declared in B12.
+- H6 (US vs UTC anchor) does not apply.
+
+**Two event sets.**
+- (a) **B12:** all events, long and short.
+- (b) **B13:** long events whose close is above the session's 09:30 open.
+
+**Tests.** H1-H5 and H7 x 3 horizons x 6 symbols x 2 sets = 216.
+
+**Pass bar:** Bonferroni over every VWAP test so far, 84 + 216 = 300: one-sided p < 0.05 / 300 = 0.000167 (two-sided for H7).
+
+**Gate.** There is no strategy gate in this study.
+- A pass on QQQ's H1 in either set, with the same sign on at least 3 of the 5 stocks, earns a written registration proposal for an equity strategy. It does not earn a build.
+- Anything less is the finding.
+
+**Reporting.** FINDINGS F30, the full 216-row table, whatever it shows.
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 

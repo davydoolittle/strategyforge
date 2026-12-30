@@ -908,6 +908,9 @@ list rule.
   - The collector tops it up hourly (job `candles_15m`; main.py changes, rebuild needed).
 - [x] *(2026-12-30: 0 of 42 pass; H1 fails on both pairs, so the P18.3 gate is not met. FINDINGS F28. Stopped for the owner's review.)* **P18.2 VWAP event ledger** (`vwap_events.py`, table `vwap_events`): the B12 ledger and its 42 tests, then FINDINGS F28 with the full table, whatever it shows. Stop here for the owner's review.
 - [x] *(2026-12-30: 0 of 42 pass, H1 fails on both pairs; FINDINGS F29.)* **P18.2b Up-so-far days** (owner's request after F28, declared in RESEARCH_BACKLOG B13 before computing): B12 restricted to long events with the close above the session's opening price. Bonferroni over 84. FINDINGS F29.
+- [ ] **P18.4 Nasdaq** (owner's request after F29, declared in RESEARCH_BACKLOG B14 before fetching):
+  - 5m SIP bars for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN, 2016-2026, into stocks.db `eq_bars_5m` (§10.9).
+  - Both event sets, 216 tests, Bonferroni over 300. FINDINGS F30.
 - [ ] **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
   - Build `app/strategies/vwap_bounce.py`, at most 6 parameters: trend_bars, band_touch_atr, confirm (rejection-candle close or reclaim), stop (ATR buffer beyond VWAP), rr_ratio, use_shorts. Add a US-session filter only if H6 held.
   - Declared budget: 100 trials per pair at 15m, seed 10101.
@@ -947,7 +950,7 @@ Proposed and declined; reopening one needs a written case in DECISION_LOG first.
 | A DCF / valuation-signal module as a strategy input | No evidence in scope; valuation is display only (P9.4 tracker). F23's value factor failed. |
 | Multi-agent personas (bull, bear, analyst roles) | The adversary is the red team; personas add opinions, not tests. |
 | VWAP study on futures (Phase 18) | No futures data here. |
-| Intraday equity VWAP on the IEX feed (Phase 18) | Alpaca's free IEX feed carries about 2-3 % of consolidated volume, so a volume-weighted VWAP from it is not the market's VWAP. |
+| Intraday equity VWAP on the IEX feed (Phase 18) | Alpaca's free IEX feed carries about 2-3 % of consolidated volume, so a volume-weighted VWAP from it is not the market's VWAP. *(2026-12-30: still declined for IEX. The free plan's SIP history, which carries the consolidated volume, is used by P18.4; see DECISION_LOG.)* |
 | A 15-variant VWAP lab, or optimised "quality scores" for bounces (Phase 18) | Every variant and every weight tried is a trial that cannot be counted honestly. |
 | An ML bounce classifier (Phase 18) | No observations to train on until the B12 ledger exists; if one is ever proposed, it is a registration of its own with a held-out period. |
 
