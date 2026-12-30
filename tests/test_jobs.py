@@ -98,6 +98,7 @@ class TestInterval(unittest.TestCase):
         self.assertEqual(names["playbox"], ("sun@20:00", "playbox.py --round"))          # P17, 8m
         self.assertEqual(names["playbox_forward"], ("1d", "playbox.py --forward"))
         self.assertEqual(names["list_journeys"], ("1d", "list_journeys.py --refresh"))
+        self.assertEqual(names["candles_15m"], ("1h", "candles_15m.py --topup"))           # P18.1
         # the ETF bar refresh is scheduled to finish (timeout included) before the screen
         sched = {n: (main.parse_schedule(iv)[1], t) for n, iv, _, t in main.JOB_SPECS}
         (pd, ph, pm), ptimeout = sched["patterns"]

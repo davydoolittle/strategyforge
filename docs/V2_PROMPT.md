@@ -902,7 +902,7 @@ list rule.
 
 **Definitions, hypotheses and tests:** RESEARCH_BACKLOG B12, declared before any data was fetched.
 
-- [ ] **P18.1 Data.**
+- [x] **P18.1 Data.** *(2026-12-30. Backfilled into the live forge.db: BTC-USD 70,038 and ETH-USD 70,036 bars, 2024-12-30 16:15 to 2026-12-30 16:15 UTC. 43 and 45 bars are missing inside the span; the largest gap is 23 bars on both pairs, an outage. The job runs after a collector rebuild.)*
   - Coinbase Exchange 15m candles for BTC-USD and ETH-USD, 2 years backfilled, into their own table `candles_15m` (`candles_15m.py`).
   - Batch commits, restartable (§10.9); rehearsed on a scratch database first.
   - The collector tops it up hourly (job `candles_15m`; main.py changes, rebuild needed).

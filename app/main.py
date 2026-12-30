@@ -126,6 +126,9 @@ JOB_SPECS = [
     # P17.3 list journeys: keep the ETF ranking, score new closes as of then,
     # rebuild stints, run-ups and base rates. Own lj_* tables only.
     ("list_journeys", "1d", "list_journeys.py --refresh", 3600),
+    # Phase 18 (V2_PROMPT 8n): 15-minute Coinbase candles for BTC-USD and
+    # ETH-USD in their own table; the hourly candle pass is unchanged.
+    ("candles_15m", "1h", "candles_15m.py --topup", 600),
 ]
 # Jobs taken out of JOB_SPECS. Their rows stay in the jobs table as the record;
 # the scheduler skips any name not in JOB_SPECS and the dashboard hides these.
