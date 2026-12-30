@@ -32,6 +32,7 @@ the test table to `vwap_tests`; both are derived and rebuilt on each run.
 
   python vwap_events.py --run          # build the ledger and the tests, print the table
   python vwap_events.py --report       # print the stored table, read-only
+  python vwap_events.py --run --upday  # P18.2b (B13): long events on up-so-far days, table vwap_tests_upday
 """
 
 import argparse
@@ -338,7 +339,7 @@ def pooled(events):
     return out
 
 
-def tests_for(pair, events, bench):
+def tests_for(pair, events, bench, alpha=None):
     """The 21 rows for one pair. bench: {h: [d x ret_h] in time order over deduplicated trend bars}."""
     rows = []
     pool = pooled(events)
@@ -368,7 +369,8 @@ def tests_for(pair, events, bench):
         rows.append(("H6", h, welch([e[k] for e in us], [e[k] for e in ut])))
         rho, p = spearman([e["crossings"] for e in ev], r)
         rows.append(("H7", h, {"n1": len(ev), "n2": None, "mean1": None, "mean2": None, "stat": rho, "df": None, "p": p}))
-    return [(pair, hyp, h, res, res["p"] is not None and res["p"] < ALPHA and (hyp == "H7" or res["stat"] > 0))
+    alpha = ALPHA if alpha is None else alpha
+    return [(pair, hyp, h, res, res["p"] is not None and res["p"] < alpha and (hyp == "H7" or res["stat"] > 0))
             for hyp, h, res in rows]
 
 
@@ -376,6 +378,51 @@ def benchmark(ts, c, trend_bars):
     """{h: [d x ret_h]} over trend bars deduplicated by (bar, direction), time order."""
     uniq = sorted(set(trend_bars))
     return {h: [d * (c[i + h] / c[i] - 1) for i, d in uniq if continuous(ts, i, h)] for h in HORIZONS}
+
+
+# --------------------------------------------- P18.2b: up-so-far days (B13) ---
+
+ALPHA_UPDAY = 0.05 / 84
+
+
+def session_opens(ts, o, h, l, c, v, anchor):
+    """Per bar: the open of its session's first bar."""
+    out, cur, op = [], None, None
+    for i, (s0, _, _, _) in enumerate(vwap_series(ts, h, l, c, v, anchor)):
+        if s0 != cur:
+            cur, op = s0, o[i]
+        out.append(op)
+    return out
+
+
+def up_day_filter(ts, o, h, l, c, v, anchor, events, trend_bars):
+    """B13: long events and up trend bars whose close is above the session open."""
+    op = session_opens(ts, o, h, l, c, v, anchor)
+    return ([e for e in events if e["d"] == 1 and e["close"] > op[e["i"]]],
+            [(i, d) for i, d in trend_bars if d == 1 and c[i] > op[i]])
+
+
+def run_upday(conn, log=print):
+    """B13 on the same bars: the 42 tests into vwap_tests_upday (F28's vwap_tests stays)."""
+    conn.execute("CREATE TABLE IF NOT EXISTS vwap_tests_upday AS SELECT * FROM vwap_tests WHERE 0")
+    tests = []
+    for pair in PAIRS:
+        ts, o, h, l, c, v = load(conn, pair)
+        evs, tb = [], []
+        for anchor in ("utc", "us"):
+            e, t = scan(ts, o, h, l, c, v, anchor)
+            e, t = up_day_filter(ts, o, h, l, c, v, anchor, e, t)
+            evs += e
+            tb += t
+        tests += tests_for(pair, evs, benchmark(ts, c, tb), alpha=ALPHA_UPDAY)
+        log(f"{pair}: {len(evs)} long events on up-so-far days ({sum(e['anchor'] == 'utc' for e in evs)} UTC,"
+            f" {sum(e['anchor'] == 'us' for e in evs)} US), {len(set(tb))} benchmark bars")
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    conn.execute("DELETE FROM vwap_tests_upday")
+    conn.executemany("INSERT INTO vwap_tests_upday VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     [(p, hy, h, r["n1"], r["n2"], r["mean1"], r["mean2"], r["stat"], r["df"], r["p"], ALPHA_UPDAY,
+                       int(ok), at) for p, hy, h, r, ok in tests])
+    conn.commit()
 
 
 # --------------------------------------------------------------- storage ---
@@ -426,17 +473,18 @@ def run(conn, log=print):
     return summary
 
 
-def print_table(conn):
+def print_table(conn, table="vwap_tests"):
     print(f"{'pair':8s} {'hyp':4s} {'h':>3s} {'n1':>6s} {'n2':>7s} {'mean1 bp':>9s} {'mean2 bp':>9s}"
           f" {'stat':>7s} {'p':>9s}  pass")
     for p, hy, h, n1, n2, m1, m2, st, df, pv, ok in conn.execute(
-            "SELECT pair, hypothesis, horizon, n1, n2, mean1, mean2, stat, df, p, passed FROM vwap_tests"
+            f"SELECT pair, hypothesis, horizon, n1, n2, mean1, mean2, stat, df, p, passed FROM {table}"
             " ORDER BY hypothesis, pair, horizon"):
         bp = (lambda x: f"{1e4 * x:9.2f}" if x is not None else f"{'-':>9s}")
         print(f"{p:8s} {hy:4s} {h:3d} {n1 if n1 is not None else '-':>6} {n2 if n2 is not None else '-':>7}"
               f" {bp(m1)} {bp(m2)} {st if st is None else round(st, 3)!s:>7s} {pv if pv is None else f'{pv:.2e}':>9}"
               f"  {'PASS' if ok else 'fail'}")
-    print(f"\nalpha = 0.05 / 42 = {ALPHA:.5f}. H1-H6 one-sided (the stated direction), H7 two-sided.")
+    al = conn.execute(f"SELECT MAX(alpha) FROM {table}").fetchone()[0]
+    print(f"\nalpha = {al:.6f}. H1-H6 one-sided (the stated direction), H7 two-sided.")
 
 
 def main_cli(argv=None):
@@ -444,15 +492,16 @@ def main_cli(argv=None):
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--run", action="store_true")
     g.add_argument("--report", action="store_true")
+    ap.add_argument("--upday", action="store_true", help="P18.2b / B13: long events on up-so-far days")
     ap.add_argument("--db", default=DB_PATH)
     a = ap.parse_args(argv)
     if a.run:
         conn = sqlite3.connect(a.db, timeout=60)
         ensure_tables(conn)
-        run(conn)
+        run_upday(conn) if a.upday else run(conn)
     else:
         conn = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
-    print_table(conn)
+    print_table(conn, "vwap_tests_upday" if a.upday else "vwap_tests")
 
 
 if __name__ == "__main__":

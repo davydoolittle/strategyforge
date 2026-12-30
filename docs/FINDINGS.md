@@ -6,6 +6,77 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F29. VWAP bounce on up-so-far days, long only (P18.2b): 0 of 42 pass; H1 fails on both pairs, so the gate stays shut
+
+*(2026-12-30, the owner's request after F28. Declared in RESEARCH_BACKLOG B13 before computing; `vwap_events.py --run --upday`, table `vwap_tests_upday`.)*
+
+**What changed from F28.**
+- Only long events count, and only when the event bar closes above its session's opening price (00:00 UTC or 09:30 New York). That makes the day "up so far", known at the moment of the pullback.
+- H1's baseline was restricted the same way.
+- Every other rule is as declared in B12.
+- The pass bar counts both sets of tests: p < 0.05 / 84 = 0.000595.
+
+**Result.** 0 of 42 pass.
+- **Events:** BTC 1,680, ETH 1,751.
+- **H1:** the up-day filter did not help.
+  - BTC events beat the baseline by about 1 bp at most.
+  - ETH events did worse than the baseline at every horizon (−5.3 bp vs +2.3 bp at +16 bars).
+  - H1 p values are 0.35 to 0.92.
+- **Closest to the bar:** H6 ETH at +4 bars, p 0.010: US-anchor events ahead of UTC-anchor events. That is about 17 times the bar, and not consistent across horizons.
+- **H2's first-retest edge on ETH** (F28's closest result) weakened to p 0.04-0.06.
+
+**What it means.** On days already rising, a pullback to VWAP in an uptrend is followed by about what any uptrend bar on such a day earns. Restricting to trend days adds nothing on these two pairs in these two years.
+
+**Consequence.**
+- The P18.3 gate is not met, so no strategy family is built.
+- Phase 18 has now made 84 tests with no pass.
+- Any further VWAP definition is a new registration, and it inherits all 84 as prior trials.
+
+| hyp | pair | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H1 | BTC | 4 | 1397 | 27512 | +0.50 | -0.07 | +0.393 | 0.347 | fail |
+| H1 | BTC | 8 | 1192 | 27504 | -0.16 | +0.06 | -0.101 | 0.54 | fail |
+| H1 | BTC | 16 | 955 | 27488 | +1.20 | +0.25 | +0.252 | 0.4 | fail |
+| H1 | ETH | 4 | 1490 | 27866 | -0.44 | +1.02 | -0.717 | 0.763 | fail |
+| H1 | ETH | 8 | 1249 | 27858 | -1.86 | +1.85 | -1.185 | 0.882 | fail |
+| H1 | ETH | 16 | 961 | 27842 | -5.26 | +2.35 | -1.396 | 0.919 | fail |
+| H2 | BTC | 4 | 610 | 787 | +1.26 | -0.08 | +0.496 | 0.31 | fail |
+| H2 | BTC | 8 | 601 | 591 | +0.23 | -0.55 | +0.203 | 0.42 | fail |
+| H2 | BTC | 16 | 588 | 367 | +4.03 | -3.34 | +1.169 | 0.121 | fail |
+| H2 | ETH | 4 | 626 | 864 | -1.12 | +0.06 | -0.312 | 0.623 | fail |
+| H2 | ETH | 8 | 620 | 629 | +2.91 | -6.57 | +1.767 | 0.0387 | fail |
+| H2 | ETH | 16 | 597 | 364 | +0.03 | -13.94 | +1.554 | 0.0603 | fail |
+| H3 | BTC | 4 | 786 | 611 | +0.45 | +0.57 | -0.042 | 0.517 | fail |
+| H3 | BTC | 8 | 669 | 523 | -0.03 | -0.33 | +0.077 | 0.469 | fail |
+| H3 | BTC | 16 | 527 | 428 | +4.60 | -2.98 | +1.216 | 0.112 | fail |
+| H3 | ETH | 4 | 791 | 699 | -1.44 | +0.70 | -0.571 | 0.716 | fail |
+| H3 | ETH | 8 | 671 | 578 | -1.76 | -1.98 | +0.040 | 0.484 | fail |
+| H3 | ETH | 16 | 496 | 465 | -9.77 | -0.45 | -1.091 | 0.862 | fail |
+| H4 | BTC | 4 | 754 | 643 | -1.46 | +2.80 | -1.560 | 0.94 | fail |
+| H4 | BTC | 8 | 692 | 500 | -1.24 | +1.33 | -0.674 | 0.75 | fail |
+| H4 | BTC | 16 | 577 | 378 | +1.43 | +0.85 | +0.095 | 0.462 | fail |
+| H4 | ETH | 4 | 812 | 678 | -0.58 | -0.27 | -0.080 | 0.532 | fail |
+| H4 | ETH | 8 | 721 | 528 | -0.73 | -3.41 | +0.482 | 0.315 | fail |
+| H4 | ETH | 16 | 574 | 387 | -10.18 | +2.04 | -1.440 | 0.925 | fail |
+| H5 | BTC | 4 | 420 | 563 | +0.30 | -0.33 | +0.192 | 0.424 | fail |
+| H5 | BTC | 8 | 366 | 485 | +1.08 | -1.36 | +0.506 | 0.306 | fail |
+| H5 | BTC | 16 | 281 | 397 | -0.12 | +0.87 | -0.129 | 0.551 | fail |
+| H5 | ETH | 4 | 468 | 627 | +2.64 | -3.30 | +1.362 | 0.0867 | fail |
+| H5 | ETH | 8 | 395 | 522 | +2.07 | -4.57 | +1.089 | 0.138 | fail |
+| H5 | ETH | 16 | 292 | 408 | -7.11 | -4.91 | -0.211 | 0.584 | fail |
+| H6 | BTC | 4 | 621 | 791 | +2.64 | -0.89 | +1.349 | 0.0888 | fail |
+| H6 | BTC | 8 | 550 | 686 | +2.89 | -1.97 | +1.295 | 0.0978 | fail |
+| H6 | BTC | 16 | 459 | 564 | +7.27 | -5.41 | +2.115 | 0.0173 | fail |
+| H6 | ETH | 4 | 654 | 845 | +4.14 | -4.43 | +2.327 | 0.0101 | fail |
+| H6 | ETH | 8 | 559 | 737 | +3.98 | -5.93 | +1.951 | 0.0256 | fail |
+| H6 | ETH | 16 | 459 | 593 | +0.46 | -10.07 | +1.274 | 0.102 | fail |
+| H7 | BTC | 4 | 1397 | – | – | – | -0.009 | 0.738 | fail |
+| H7 | BTC | 8 | 1192 | – | – | – | -0.022 | 0.44 | fail |
+| H7 | BTC | 16 | 955 | – | – | – | -0.057 | 0.0783 | fail |
+| H7 | ETH | 4 | 1490 | – | – | – | -0.021 | 0.409 | fail |
+| H7 | ETH | 8 | 1249 | – | – | – | +0.014 | 0.632 | fail |
+| H7 | ETH | 16 | 961 | – | – | – | -0.012 | 0.717 | fail |
+
 ## F28. VWAP bounce on 15m BTC and ETH (Phase 18 event study): 0 of 42 tests pass; H1 fails on both pairs, so no strategy family is built
 
 *(2026-12-30. V2_PROMPT 8n, RESEARCH_BACKLOG B12; definitions and tests were declared before any data was fetched. `vwap_events.py`, tables `vwap_events` and `vwap_tests`.)*

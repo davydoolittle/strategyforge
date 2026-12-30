@@ -23,7 +23,7 @@ closed family's trials keep counting.
 | B11 | Month-end Treasury exposure vs cash, forward only from 2026-12 | registered (V2_PROMPT P10.5), approved 2026-11-27; forward from 2026-12, verdict at 72 months (2032-11) | F25: beats cash at PSR 0.999+ in history (information only); a forward test would be trial 2 of the family. |
 | B9 | Profitability factor with complete data | not testable now | F23: 58.6% data coverage on free XBRL. |
 | B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | event study done 2026-12-30 (F28): 0 of 42 pass, H1 fails on both pairs, gate not met | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
-| B13 | B12 restricted to long events on a day that is up so far (owner's request after F28) | registered 2026-12-30 (V2_PROMPT 8n, P18.2b), run once | Second look after F28: Bonferroni over 84 tests (both sets). |
+| B13 | B12 restricted to long events on a day that is up so far (owner's request after F28) | done 2026-12-30 (F29): 0 of 42 pass, gate not met | Second look after F28: Bonferroni over 84 tests (both sets). |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 

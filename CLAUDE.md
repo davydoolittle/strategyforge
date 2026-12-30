@@ -49,6 +49,7 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
 - **F26:** Crash-risk composite (P7.11, context only), 1997-2026 without the HY spread; funding = CP - T-bill, SOFR - EFFR only as fallback (revised 2026-12-15): crash peaks 42-72; above 65 twice (one hit a year late, one after the bottom); above 50, 4 hits of 5. Not a timing signal.
 - **F27:** Forward-test signals now come from the engine (P4.6, `live_signals.py`), chained to the candle commit. Parameters, pass rules and the F13/F19 clocks unchanged. Evidence: 4 of 4 TradingView alerts bar-exact on finished candles (consistent, not proof). Engine signals never count toward P4.3.
 - **F28:** VWAP bounce on 15m BTC and ETH (Phase 18 event study, 8,753 events): 0 of 42 tests pass. H1 fails on both pairs, so no strategy family is built.
+- **F29:** VWAP bounce on up-so-far days, long only (P18.2b, Bonferroni over 84): 0 of 42 pass, H1 fails on both pairs. Phase 18: 84 tests, no pass; the gate stays shut.
 - **F20:** Pre-registered cross-sectional 12-1 momentum, 9 sector + 17 country ETFs, N = 1: FAIL (excess Sharpe -0.06, PSR 0.37). Same risk as equal weight, no selection skill. Closed; variants need their own registration.
 - **F23:** Seven stock factors on point-in-time S&P 500, 2017-2026: FAIL, 0 of 6 testable (best: unchanged 10-K, PSR 0.79 vs 0.99286); profitability not testable (58.6% data). Family closed.
 

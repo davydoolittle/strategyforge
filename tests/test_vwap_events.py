@@ -108,6 +108,21 @@ class TestEvents(unittest.TestCase):
         self.assertIsNone(e["mfe_atr"])
 
 
+class TestUpDay(unittest.TestCase):
+    def test_long_events_above_the_session_open_only(self):
+        s = bars(TestEvents.CLOSES)
+        ts, o, h, l, c, v = s
+        ev, tb = utc_scan(s)
+        op = V.session_opens(ts, o, h, l, c, v, "utc")
+        self.assertEqual(set(op), {o[0]})
+        short = dict(ev[0], d=-1, side="short")
+        below = dict(ev[0], close=o[0] - 1)
+        e2, t2 = V.up_day_filter(ts, o, h, l, c, v, "utc", ev + [short, below], tb + [(30, -1)])
+        self.assertEqual(e2, ev)                                   # the long event above the open stays
+        self.assertTrue(all(d == 1 and c[i] > o[0] for i, d in t2))
+        self.assertAlmostEqual(V.ALPHA_UPDAY, 0.05 / 84)
+
+
 class TestSampling(unittest.TestCase):
     def test_decluster_and_pool(self):
         ev = [{"ts": DAY + 900 * k, "d": 1, "anchor": "utc", "ret_4": 0.01} for k in (0, 2, 4, 9)]
