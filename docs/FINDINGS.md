@@ -6,6 +6,262 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F30. VWAP bounce on Nasdaq (QQQ and the 5 largest Nasdaq stocks, 5-minute bars, 2016-2026): 0 of 216 pass; QQQ's H1 fails in both event sets
+
+*(2026-12-30, P18.4, the owner's request after F29. Declared in RESEARCH_BACKLOG B14 before any bar was fetched. Bars: `eq_bars_5m` in stocks.db; code: `vwap_nasdaq.py`, which reuses `vwap_events.py`; table `vwap_tests_nasdaq`.)*
+
+**What was tested.** The F28/F29 rules on Nasdaq, in bars.
+- **Instruments:** QQQ, plus AAPL, GOOGL, MSFT, NVDA and AMZN.
+- **Bars:** Alpaca 5-minute SIP bars (consolidated volume), split-adjusted, regular hours only. 2,763 sessions per symbol.
+- **One anchor**, the regular session; H6 does not apply.
+- **Two event sets:**
+  - **all:** long and short events on every day (B12);
+  - **upday:** long events on days up from the 09:30 open (B13).
+- **Events per symbol:** about 5,100-5,600 in the "all" set, and 1,700-2,100 long events on up-so-far days.
+- **Pass bar:** Bonferroni over every VWAP test so far (84 + 216 = 300), p < 0.000167.
+
+**Result.** 0 of 216 pass.
+- **H1:** a pullback to VWAP is followed by about what any bar in the same trend earns. QQQ's H1 p values are 0.43-0.93 in both sets.
+- **Across all symbols:** only 11 of 36 H1 rows have the right sign (events beating the trend), fewer than the 18 a coin would give.
+- **The smallest p** is 0.009 (AMZN upday H3 at +4 bars), 55 times the bar.
+- **Chance check:** 1 of 216 tests fall under p = 0.01, about the 2 that chance alone would give.
+
+**What it means.**
+- The idea failed on crypto (F28), on crypto trend days (F29), and now on Nasdaq's ETF and its five largest stocks, with full-market volume and the rules unchanged.
+- The idea is that a pullback to VWAP in a trend gives better continuation than the trend itself. Across 300 tests over three looks, no test supports it.
+- The five stocks are today's winners, and survivor bias would have flattered them. Even so, nothing shows.
+
+**Consequence.**
+- The B14 gate (QQQ H1 plus 3 of 5 stocks) is not met, so no equity strategy is proposed.
+- The VWAP family closes at 300 tests. Reopening it needs a written case in DECISION_LOG and a new registration, with all 300 counted as prior trials.
+- The bars stay in stocks.db for the record.
+- The forward tests, the playbox and the budgets are unchanged.
+
+**Notes.**
+- 19-28 sessions per symbol are short. Most are the market's half-days.
+- Outcomes that would run past the 16:00 close are dropped.
+- ATR runs continuously across sessions, as declared, so the first bar's true range includes the overnight gap.
+- Two events were recomputed by hand from raw bars (VWAP, outcome dropped at the close): both match.
+
+| set | hyp | symbol | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|---|
+| all | H1 | AAPL | 4 | 4518 | 119379 | -0.17 | +0.24 | -0.950 | 0.829 | fail |
+| all | H1 | AAPL | 8 | 3693 | 110404 | +0.35 | +0.46 | -0.159 | 0.563 | fail |
+| all | H1 | AAPL | 16 | 2647 | 92660 | -0.20 | +0.62 | -0.718 | 0.764 | fail |
+| all | H1 | AMZN | 4 | 4279 | 121531 | -0.05 | +0.31 | -0.724 | 0.765 | fail |
+| all | H1 | AMZN | 8 | 3503 | 112457 | -0.03 | +0.63 | -0.833 | 0.798 | fail |
+| all | H1 | AMZN | 16 | 2553 | 94513 | +0.19 | +1.16 | -0.713 | 0.762 | fail |
+| all | H1 | GOOGL | 4 | 4502 | 119532 | -0.35 | +0.02 | -0.815 | 0.792 | fail |
+| all | H1 | GOOGL | 8 | 3629 | 110615 | -0.45 | +0.08 | -0.740 | 0.77 | fail |
+| all | H1 | GOOGL | 16 | 2653 | 92966 | +0.15 | +0.16 | -0.010 | 0.504 | fail |
+| all | H1 | MSFT | 4 | 4516 | 119777 | +0.09 | +0.09 | -0.000 | 0.5 | fail |
+| all | H1 | MSFT | 8 | 3666 | 110998 | -0.28 | +0.15 | -0.657 | 0.744 | fail |
+| all | H1 | MSFT | 16 | 2644 | 93492 | +0.15 | +0.30 | -0.136 | 0.554 | fail |
+| all | H1 | NVDA | 4 | 4255 | 122514 | +0.27 | +0.43 | -0.230 | 0.591 | fail |
+| all | H1 | NVDA | 8 | 3506 | 113465 | +1.88 | +0.85 | +0.946 | 0.172 | fail |
+| all | H1 | NVDA | 16 | 2559 | 95435 | +3.68 | +1.79 | +0.992 | 0.161 | fail |
+| all | H1 | QQQ | 4 | 4596 | 118901 | +0.10 | +0.23 | -0.357 | 0.64 | fail |
+| all | H1 | QQQ | 8 | 3735 | 109953 | +0.03 | +0.41 | -0.675 | 0.75 | fail |
+| all | H1 | QQQ | 16 | 2714 | 92078 | -0.23 | +0.64 | -0.891 | 0.814 | fail |
+| all | H2 | AAPL | 4 | 2585 | 1933 | -0.86 | +0.76 | -2.031 | 0.979 | fail |
+| all | H2 | AAPL | 8 | 2453 | 1240 | +0.09 | +0.87 | -0.600 | 0.726 | fail |
+| all | H2 | AAPL | 16 | 2178 | 469 | -0.55 | +1.40 | -0.811 | 0.791 | fail |
+| all | H2 | AMZN | 4 | 2482 | 1797 | -0.25 | +0.23 | -0.499 | 0.691 | fail |
+| all | H2 | AMZN | 8 | 2372 | 1131 | -0.13 | +0.19 | -0.212 | 0.584 | fail |
+| all | H2 | AMZN | 16 | 2119 | 434 | -0.72 | +4.64 | -1.747 | 0.959 | fail |
+| all | H2 | GOOGL | 4 | 2571 | 1931 | -0.20 | -0.56 | +0.406 | 0.342 | fail |
+| all | H2 | GOOGL | 8 | 2448 | 1181 | -0.06 | -1.25 | +0.904 | 0.183 | fail |
+| all | H2 | GOOGL | 16 | 2173 | 480 | +0.38 | -0.91 | +0.512 | 0.304 | fail |
+| all | H2 | MSFT | 4 | 2584 | 1932 | -0.31 | +0.63 | -1.055 | 0.854 | fail |
+| all | H2 | MSFT | 8 | 2467 | 1199 | -0.53 | +0.23 | -0.607 | 0.728 | fail |
+| all | H2 | MSFT | 16 | 2188 | 456 | +0.15 | +0.12 | +0.015 | 0.494 | fail |
+| all | H2 | NVDA | 4 | 2492 | 1763 | +0.25 | +0.29 | -0.029 | 0.511 | fail |
+| all | H2 | NVDA | 8 | 2371 | 1135 | +1.74 | +2.16 | -0.198 | 0.578 | fail |
+| all | H2 | NVDA | 16 | 2125 | 434 | +4.07 | +1.75 | +0.571 | 0.284 | fail |
+| all | H2 | QQQ | 4 | 2621 | 1975 | +0.09 | +0.11 | -0.031 | 0.512 | fail |
+| all | H2 | QQQ | 8 | 2514 | 1221 | +0.30 | -0.52 | +0.773 | 0.22 | fail |
+| all | H2 | QQQ | 16 | 2214 | 500 | +0.01 | -1.29 | +0.678 | 0.249 | fail |
+| all | H3 | AAPL | 4 | 2647 | 1871 | -0.44 | +0.22 | -0.814 | 0.792 | fail |
+| all | H3 | AAPL | 8 | 2267 | 1426 | -0.20 | +1.23 | -1.106 | 0.866 | fail |
+| all | H3 | AAPL | 16 | 1680 | 967 | -1.32 | +1.74 | -1.512 | 0.935 | fail |
+| all | H3 | AMZN | 4 | 2512 | 1767 | +0.67 | -1.06 | +1.835 | 0.0333 | fail |
+| all | H3 | AMZN | 8 | 2140 | 1363 | -0.01 | -0.06 | +0.034 | 0.486 | fail |
+| all | H3 | AMZN | 16 | 1609 | 944 | -1.18 | +2.53 | -1.586 | 0.944 | fail |
+| all | H3 | GOOGL | 4 | 2552 | 1950 | -0.61 | -0.01 | -0.662 | 0.746 | fail |
+| all | H3 | GOOGL | 8 | 2162 | 1467 | -0.85 | +0.14 | -0.753 | 0.774 | fail |
+| all | H3 | GOOGL | 16 | 1631 | 1022 | +0.30 | -0.09 | +0.183 | 0.427 | fail |
+| all | H3 | MSFT | 4 | 2526 | 1990 | -0.40 | +0.71 | -1.251 | 0.894 | fail |
+| all | H3 | MSFT | 8 | 2164 | 1502 | -1.14 | +0.95 | -1.669 | 0.952 | fail |
+| all | H3 | MSFT | 16 | 1637 | 1007 | -0.27 | +0.83 | -0.550 | 0.709 | fail |
+| all | H3 | NVDA | 4 | 2603 | 1652 | +0.06 | +0.60 | -0.393 | 0.653 | fail |
+| all | H3 | NVDA | 8 | 2214 | 1292 | +2.18 | +1.37 | +0.376 | 0.354 | fail |
+| all | H3 | NVDA | 16 | 1678 | 881 | +4.78 | +1.58 | +0.914 | 0.18 | fail |
+| all | H3 | QQQ | 4 | 2436 | 2160 | +0.04 | +0.16 | -0.180 | 0.571 | fail |
+| all | H3 | QQQ | 8 | 2045 | 1690 | -0.12 | +0.22 | -0.327 | 0.628 | fail |
+| all | H3 | QQQ | 16 | 1526 | 1188 | -0.41 | +0.00 | -0.248 | 0.598 | fail |
+| all | H4 | AAPL | 4 | 2480 | 2038 | -0.32 | +0.02 | -0.421 | 0.663 | fail |
+| all | H4 | AAPL | 8 | 2148 | 1545 | -0.13 | +1.02 | -0.925 | 0.823 | fail |
+| all | H4 | AAPL | 16 | 1617 | 1030 | -0.18 | -0.24 | +0.033 | 0.487 | fail |
+| all | H4 | AMZN | 4 | 2333 | 1946 | -0.42 | +0.40 | -0.866 | 0.807 | fail |
+| all | H4 | AMZN | 8 | 2042 | 1461 | -0.64 | +0.83 | -1.016 | 0.845 | fail |
+| all | H4 | AMZN | 16 | 1566 | 987 | +0.20 | +0.19 | +0.005 | 0.498 | fail |
+| all | H4 | GOOGL | 4 | 2467 | 2035 | +0.48 | -1.36 | +2.055 | 0.02 | fail |
+| all | H4 | GOOGL | 8 | 2144 | 1485 | +0.13 | -1.28 | +1.049 | 0.147 | fail |
+| all | H4 | GOOGL | 16 | 1636 | 1017 | +0.54 | -0.48 | +0.463 | 0.322 | fail |
+| all | H4 | MSFT | 4 | 2494 | 2022 | -0.09 | +0.31 | -0.452 | 0.674 | fail |
+| all | H4 | MSFT | 8 | 2178 | 1488 | +0.18 | -0.96 | +0.894 | 0.186 | fail |
+| all | H4 | MSFT | 16 | 1660 | 984 | -0.03 | +0.45 | -0.238 | 0.594 | fail |
+| all | H4 | NVDA | 4 | 2297 | 1958 | -0.16 | +0.77 | -0.704 | 0.759 | fail |
+| all | H4 | NVDA | 8 | 2007 | 1499 | +1.44 | +2.47 | -0.500 | 0.692 | fail |
+| all | H4 | NVDA | 16 | 1552 | 1007 | +5.08 | +1.52 | +1.029 | 0.152 | fail |
+| all | H4 | QQQ | 4 | 2520 | 2076 | -0.04 | +0.27 | -0.466 | 0.679 | fail |
+| all | H4 | QQQ | 8 | 2200 | 1535 | -0.55 | +0.86 | -1.305 | 0.904 | fail |
+| all | H4 | QQQ | 16 | 1660 | 1054 | -0.34 | -0.06 | -0.158 | 0.563 | fail |
+| all | H5 | AAPL | 4 | 1502 | 1608 | -0.56 | -0.26 | -0.336 | 0.632 | fail |
+| all | H5 | AAPL | 8 | 1246 | 1303 | +0.46 | -0.93 | +0.982 | 0.163 | fail |
+| all | H5 | AAPL | 16 | 910 | 949 | -0.01 | -2.36 | +1.087 | 0.139 | fail |
+| all | H5 | AMZN | 4 | 1453 | 1464 | -1.09 | -0.10 | -0.885 | 0.812 | fail |
+| all | H5 | AMZN | 8 | 1187 | 1222 | -0.68 | -0.39 | -0.167 | 0.566 | fail |
+| all | H5 | AMZN | 16 | 892 | 900 | -1.29 | +0.59 | -0.678 | 0.751 | fail |
+| all | H5 | GOOGL | 4 | 1509 | 1488 | -1.24 | +0.63 | -1.839 | 0.967 | fail |
+| all | H5 | GOOGL | 8 | 1256 | 1172 | -3.29 | +1.37 | -2.986 | 0.999 | fail |
+| all | H5 | GOOGL | 16 | 959 | 845 | -2.03 | +1.47 | -1.387 | 0.917 | fail |
+| all | H5 | MSFT | 4 | 1531 | 1538 | -0.65 | +0.07 | -0.769 | 0.779 | fail |
+| all | H5 | MSFT | 8 | 1260 | 1244 | -0.12 | -0.57 | +0.314 | 0.377 | fail |
+| all | H5 | MSFT | 16 | 938 | 891 | +0.06 | +1.32 | -0.542 | 0.706 | fail |
+| all | H5 | NVDA | 4 | 1477 | 1427 | +1.28 | -0.93 | +1.417 | 0.0782 | fail |
+| all | H5 | NVDA | 8 | 1258 | 1157 | +2.12 | +0.35 | +0.795 | 0.213 | fail |
+| all | H5 | NVDA | 16 | 936 | 844 | +6.35 | -0.17 | +1.670 | 0.0476 | fail |
+| all | H5 | QQQ | 4 | 1493 | 1558 | +0.50 | +0.26 | +0.306 | 0.38 | fail |
+| all | H5 | QQQ | 8 | 1216 | 1257 | +1.38 | -0.49 | +1.510 | 0.0655 | fail |
+| all | H5 | QQQ | 16 | 908 | 893 | +2.54 | -1.27 | +1.942 | 0.0262 | fail |
+| all | H7 | AAPL | 4 | 4518 | – | – | – | -0.012 | 0.404 | fail |
+| all | H7 | AAPL | 8 | 3693 | – | – | – | -0.022 | 0.178 | fail |
+| all | H7 | AAPL | 16 | 2647 | – | – | – | -0.027 | 0.166 | fail |
+| all | H7 | AMZN | 4 | 4279 | – | – | – | -0.004 | 0.79 | fail |
+| all | H7 | AMZN | 8 | 3503 | – | – | – | +0.003 | 0.869 | fail |
+| all | H7 | AMZN | 16 | 2553 | – | – | – | +0.008 | 0.668 | fail |
+| all | H7 | GOOGL | 4 | 4502 | – | – | – | -0.003 | 0.845 | fail |
+| all | H7 | GOOGL | 8 | 3629 | – | – | – | +0.012 | 0.478 | fail |
+| all | H7 | GOOGL | 16 | 2653 | – | – | – | -0.001 | 0.948 | fail |
+| all | H7 | MSFT | 4 | 4516 | – | – | – | +0.016 | 0.274 | fail |
+| all | H7 | MSFT | 8 | 3666 | – | – | – | +0.007 | 0.665 | fail |
+| all | H7 | MSFT | 16 | 2644 | – | – | – | +0.016 | 0.414 | fail |
+| all | H7 | NVDA | 4 | 4255 | – | – | – | +0.001 | 0.948 | fail |
+| all | H7 | NVDA | 8 | 3506 | – | – | – | -0.014 | 0.417 | fail |
+| all | H7 | NVDA | 16 | 2559 | – | – | – | -0.045 | 0.0215 | fail |
+| all | H7 | QQQ | 4 | 4596 | – | – | – | -0.012 | 0.413 | fail |
+| all | H7 | QQQ | 8 | 3735 | – | – | – | -0.003 | 0.856 | fail |
+| all | H7 | QQQ | 16 | 2714 | – | – | – | -0.009 | 0.624 | fail |
+| upday | H1 | AAPL | 4 | 1627 | 55972 | -0.29 | +0.28 | -0.769 | 0.779 | fail |
+| upday | H1 | AAPL | 8 | 1345 | 51812 | -0.61 | +0.59 | -1.114 | 0.867 | fail |
+| upday | H1 | AAPL | 16 | 992 | 43636 | -1.14 | +0.90 | -1.096 | 0.863 | fail |
+| upday | H1 | AMZN | 4 | 1442 | 53946 | +0.57 | +0.41 | +0.173 | 0.431 | fail |
+| upday | H1 | AMZN | 8 | 1203 | 50038 | +0.77 | +0.72 | +0.038 | 0.485 | fail |
+| upday | H1 | AMZN | 16 | 899 | 42305 | -0.19 | +0.94 | -0.525 | 0.7 | fail |
+| upday | H1 | GOOGL | 4 | 1602 | 54288 | +0.87 | +0.14 | +1.011 | 0.156 | fail |
+| upday | H1 | GOOGL | 8 | 1305 | 50245 | +1.26 | +0.22 | +0.933 | 0.175 | fail |
+| upday | H1 | GOOGL | 16 | 976 | 42267 | +2.83 | +0.33 | +1.360 | 0.087 | fail |
+| upday | H1 | MSFT | 4 | 1566 | 54619 | -0.63 | +0.08 | -0.981 | 0.837 | fail |
+| upday | H1 | MSFT | 8 | 1294 | 50595 | -0.16 | +0.21 | -0.344 | 0.635 | fail |
+| upday | H1 | MSFT | 16 | 979 | 42691 | +0.98 | +0.57 | +0.223 | 0.412 | fail |
+| upday | H1 | NVDA | 4 | 1577 | 56502 | -0.81 | +0.44 | -1.132 | 0.871 | fail |
+| upday | H1 | NVDA | 8 | 1316 | 52499 | +1.58 | +0.70 | +0.488 | 0.313 | fail |
+| upday | H1 | NVDA | 16 | 987 | 44489 | +3.09 | +1.67 | +0.481 | 0.315 | fail |
+| upday | H1 | QQQ | 4 | 1723 | 61810 | -0.48 | +0.33 | -1.468 | 0.929 | fail |
+| upday | H1 | QQQ | 8 | 1421 | 57208 | -0.24 | +0.64 | -0.998 | 0.841 | fail |
+| upday | H1 | QQQ | 16 | 1076 | 48141 | +1.41 | +1.14 | +0.183 | 0.427 | fail |
+| upday | H2 | AAPL | 4 | 911 | 716 | -0.94 | +0.54 | -1.043 | 0.852 | fail |
+| upday | H2 | AAPL | 8 | 876 | 469 | -0.55 | -0.72 | +0.082 | 0.467 | fail |
+| upday | H2 | AAPL | 16 | 806 | 186 | -1.12 | -1.24 | +0.029 | 0.489 | fail |
+| upday | H2 | AMZN | 4 | 815 | 627 | +0.81 | +0.25 | +0.327 | 0.372 | fail |
+| upday | H2 | AMZN | 8 | 783 | 420 | +1.47 | -0.54 | +0.748 | 0.227 | fail |
+| upday | H2 | AMZN | 16 | 719 | 180 | -1.67 | +5.73 | -1.527 | 0.936 | fail |
+| upday | H2 | GOOGL | 4 | 869 | 733 | +0.59 | +1.19 | -0.433 | 0.667 | fail |
+| upday | H2 | GOOGL | 8 | 841 | 464 | +1.73 | +0.41 | +0.621 | 0.267 | fail |
+| upday | H2 | GOOGL | 16 | 782 | 194 | +3.30 | +0.93 | +0.664 | 0.254 | fail |
+| upday | H2 | MSFT | 4 | 874 | 692 | -1.10 | -0.03 | -0.749 | 0.773 | fail |
+| upday | H2 | MSFT | 8 | 850 | 444 | -1.06 | +1.55 | -1.219 | 0.888 | fail |
+| upday | H2 | MSFT | 16 | 797 | 182 | +0.33 | +3.84 | -0.851 | 0.802 | fail |
+| upday | H2 | NVDA | 4 | 901 | 676 | -1.52 | +0.14 | -0.772 | 0.78 | fail |
+| upday | H2 | NVDA | 8 | 869 | 447 | +1.56 | +1.63 | -0.023 | 0.509 | fail |
+| upday | H2 | NVDA | 16 | 819 | 168 | +2.97 | +3.70 | -0.109 | 0.543 | fail |
+| upday | H2 | QQQ | 4 | 931 | 792 | -0.58 | -0.37 | -0.198 | 0.578 | fail |
+| upday | H2 | QQQ | 8 | 907 | 514 | +0.36 | -1.30 | +1.010 | 0.156 | fail |
+| upday | H2 | QQQ | 16 | 841 | 235 | +2.45 | -2.31 | +1.708 | 0.0441 | fail |
+| upday | H3 | AAPL | 4 | 983 | 644 | -0.94 | +0.70 | -1.087 | 0.861 | fail |
+| upday | H3 | AAPL | 8 | 852 | 493 | -1.43 | +0.79 | -1.056 | 0.854 | fail |
+| upday | H3 | AAPL | 16 | 647 | 345 | -2.14 | +0.73 | -0.791 | 0.785 | fail |
+| upday | H3 | AMZN | 4 | 923 | 519 | +2.05 | -2.07 | +2.364 | 0.00914 | fail |
+| upday | H3 | AMZN | 8 | 800 | 403 | +1.25 | -0.19 | +0.544 | 0.293 | fail |
+| upday | H3 | AMZN | 16 | 615 | 284 | -0.09 | -0.39 | +0.073 | 0.471 | fail |
+| upday | H3 | GOOGL | 4 | 924 | 678 | +0.31 | +1.62 | -0.928 | 0.823 | fail |
+| upday | H3 | GOOGL | 8 | 783 | 522 | +0.83 | +1.90 | -0.513 | 0.696 | fail |
+| upday | H3 | GOOGL | 16 | 607 | 369 | +3.49 | +1.74 | +0.523 | 0.301 | fail |
+| upday | H3 | MSFT | 4 | 904 | 662 | -0.41 | -0.93 | +0.362 | 0.359 | fail |
+| upday | H3 | MSFT | 8 | 770 | 524 | -0.34 | +0.10 | -0.211 | 0.584 | fail |
+| upday | H3 | MSFT | 16 | 611 | 368 | +0.58 | +1.66 | -0.321 | 0.626 | fail |
+| upday | H3 | NVDA | 4 | 1021 | 556 | -1.75 | +0.92 | -1.187 | 0.882 | fail |
+| upday | H3 | NVDA | 8 | 881 | 435 | +1.35 | +2.06 | -0.186 | 0.574 | fail |
+| upday | H3 | NVDA | 16 | 674 | 313 | +2.44 | +4.51 | -0.353 | 0.638 | fail |
+| upday | H3 | QQQ | 4 | 873 | 850 | -0.44 | -0.52 | +0.078 | 0.469 | fail |
+| upday | H3 | QQQ | 8 | 733 | 688 | +0.26 | -0.77 | +0.610 | 0.271 | fail |
+| upday | H3 | QQQ | 16 | 570 | 506 | +1.73 | +1.05 | +0.250 | 0.401 | fail |
+| upday | H4 | AAPL | 4 | 891 | 736 | -1.37 | +1.01 | -1.639 | 0.949 | fail |
+| upday | H4 | AAPL | 8 | 793 | 552 | -2.34 | +1.86 | -2.064 | 0.98 | fail |
+| upday | H4 | AAPL | 16 | 600 | 392 | -2.45 | +0.86 | -0.961 | 0.832 | fail |
+| upday | H4 | AMZN | 4 | 784 | 658 | +0.32 | +0.86 | -0.318 | 0.625 | fail |
+| upday | H4 | AMZN | 8 | 696 | 507 | -0.10 | +1.96 | -0.806 | 0.79 | fail |
+| upday | H4 | AMZN | 16 | 543 | 356 | -1.28 | +1.47 | -0.695 | 0.756 | fail |
+| upday | H4 | GOOGL | 4 | 872 | 730 | +1.41 | +0.22 | +0.854 | 0.197 | fail |
+| upday | H4 | GOOGL | 8 | 771 | 534 | +2.01 | +0.17 | +0.848 | 0.198 | fail |
+| upday | H4 | GOOGL | 16 | 597 | 379 | +3.62 | +1.58 | +0.594 | 0.276 | fail |
+| upday | H4 | MSFT | 4 | 870 | 696 | -0.30 | -1.04 | +0.505 | 0.307 | fail |
+| upday | H4 | MSFT | 8 | 767 | 527 | -0.25 | -0.04 | -0.098 | 0.539 | fail |
+| upday | H4 | MSFT | 16 | 608 | 371 | +0.23 | +2.21 | -0.572 | 0.716 | fail |
+| upday | H4 | NVDA | 4 | 853 | 724 | -1.19 | -0.36 | -0.381 | 0.649 | fail |
+| upday | H4 | NVDA | 8 | 761 | 555 | +1.97 | +1.05 | +0.256 | 0.399 | fail |
+| upday | H4 | NVDA | 16 | 589 | 398 | +4.78 | +0.60 | +0.734 | 0.231 | fail |
+| upday | H4 | QQQ | 4 | 942 | 781 | -0.61 | -0.33 | -0.258 | 0.602 | fail |
+| upday | H4 | QQQ | 8 | 834 | 587 | -0.54 | +0.19 | -0.407 | 0.658 | fail |
+| upday | H4 | QQQ | 16 | 648 | 428 | -0.39 | +4.13 | -1.595 | 0.944 | fail |
+| upday | H5 | AAPL | 4 | 540 | 614 | -0.55 | +0.14 | -0.459 | 0.677 | fail |
+| upday | H5 | AAPL | 8 | 450 | 507 | +0.62 | -1.84 | +1.073 | 0.142 | fail |
+| upday | H5 | AAPL | 16 | 337 | 374 | -1.28 | -2.01 | +0.195 | 0.423 | fail |
+| upday | H5 | AMZN | 4 | 491 | 504 | -0.04 | +2.27 | -1.116 | 0.868 | fail |
+| upday | H5 | AMZN | 8 | 414 | 424 | -0.77 | +2.34 | -1.011 | 0.844 | fail |
+| upday | H5 | AMZN | 16 | 318 | 336 | -4.91 | +3.71 | -1.939 | 0.974 | fail |
+| upday | H5 | GOOGL | 4 | 552 | 553 | -0.53 | +1.61 | -1.293 | 0.902 | fail |
+| upday | H5 | GOOGL | 8 | 462 | 440 | -1.06 | +2.17 | -1.272 | 0.898 | fail |
+| upday | H5 | GOOGL | 16 | 353 | 343 | -0.62 | +3.03 | -0.926 | 0.823 | fail |
+| upday | H5 | MSFT | 4 | 544 | 563 | -0.94 | +0.08 | -0.610 | 0.729 | fail |
+| upday | H5 | MSFT | 8 | 451 | 463 | +1.04 | +0.85 | +0.078 | 0.469 | fail |
+| upday | H5 | MSFT | 16 | 359 | 351 | +2.23 | +3.32 | -0.278 | 0.61 | fail |
+| upday | H5 | NVDA | 4 | 552 | 583 | +0.46 | -0.81 | +0.544 | 0.293 | fail |
+| upday | H5 | NVDA | 8 | 488 | 471 | +2.61 | -0.39 | +0.832 | 0.203 | fail |
+| upday | H5 | NVDA | 16 | 388 | 346 | +3.42 | -0.77 | +0.692 | 0.244 | fail |
+| upday | H5 | QQQ | 4 | 553 | 661 | +0.97 | -1.24 | +1.703 | 0.0444 | fail |
+| upday | H5 | QQQ | 8 | 460 | 552 | +1.16 | -1.19 | +1.170 | 0.121 | fail |
+| upday | H5 | QQQ | 16 | 361 | 408 | +3.89 | -1.69 | +1.847 | 0.0326 | fail |
+| upday | H7 | AAPL | 4 | 1627 | – | – | – | -0.015 | 0.551 | fail |
+| upday | H7 | AAPL | 8 | 1345 | – | – | – | -0.041 | 0.132 | fail |
+| upday | H7 | AAPL | 16 | 992 | – | – | – | -0.052 | 0.104 | fail |
+| upday | H7 | AMZN | 4 | 1442 | – | – | – | +0.023 | 0.391 | fail |
+| upday | H7 | AMZN | 8 | 1203 | – | – | – | +0.009 | 0.748 | fail |
+| upday | H7 | AMZN | 16 | 899 | – | – | – | +0.035 | 0.291 | fail |
+| upday | H7 | GOOGL | 4 | 1602 | – | – | – | -0.002 | 0.948 | fail |
+| upday | H7 | GOOGL | 8 | 1305 | – | – | – | +0.001 | 0.972 | fail |
+| upday | H7 | GOOGL | 16 | 976 | – | – | – | -0.014 | 0.665 | fail |
+| upday | H7 | MSFT | 4 | 1566 | – | – | – | +0.011 | 0.662 | fail |
+| upday | H7 | MSFT | 8 | 1294 | – | – | – | -0.008 | 0.772 | fail |
+| upday | H7 | MSFT | 16 | 979 | – | – | – | +0.041 | 0.2 | fail |
+| upday | H7 | NVDA | 4 | 1577 | – | – | – | +0.011 | 0.658 | fail |
+| upday | H7 | NVDA | 8 | 1316 | – | – | – | -0.005 | 0.851 | fail |
+| upday | H7 | NVDA | 16 | 987 | – | – | – | -0.043 | 0.172 | fail |
+| upday | H7 | QQQ | 4 | 1723 | – | – | – | -0.012 | 0.605 | fail |
+| upday | H7 | QQQ | 8 | 1421 | – | – | – | -0.006 | 0.819 | fail |
+| upday | H7 | QQQ | 16 | 1076 | – | – | – | -0.005 | 0.877 | fail |
+
 ## F29. VWAP bounce on up-so-far days, long only (P18.2b): 0 of 42 pass; H1 fails on both pairs, so the gate stays shut
 
 *(2026-12-30, the owner's request after F28. Declared in RESEARCH_BACKLOG B13 before computing; `vwap_events.py --run --upday`, table `vwap_tests_upday`.)*

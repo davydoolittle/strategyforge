@@ -50,6 +50,7 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
 - **F27:** Forward-test signals now come from the engine (P4.6, `live_signals.py`), chained to the candle commit. Parameters, pass rules and the F13/F19 clocks unchanged. Evidence: 4 of 4 TradingView alerts bar-exact on finished candles (consistent, not proof). Engine signals never count toward P4.3.
 - **F28:** VWAP bounce on 15m BTC and ETH (Phase 18 event study, 8,753 events): 0 of 42 tests pass. H1 fails on both pairs, so no strategy family is built.
 - **F29:** VWAP bounce on up-so-far days, long only (P18.2b, Bonferroni over 84): 0 of 42 pass, H1 fails on both pairs. Phase 18: 84 tests, no pass; the gate stays shut.
+- **F30:** VWAP bounce on Nasdaq (QQQ + AAPL, GOOGL, MSFT, NVDA, AMZN; 5m SIP bars 2016-2026; both event sets, p < 0.05/300): 0 of 216 pass. The VWAP family is closed at 300 tests.
 - **F20:** Pre-registered cross-sectional 12-1 momentum, 9 sector + 17 country ETFs, N = 1: FAIL (excess Sharpe -0.06, PSR 0.37). Same risk as equal weight, no selection skill. Closed; variants need their own registration.
 - **F23:** Seven stock factors on point-in-time S&P 500, 2017-2026: FAIL, 0 of 6 testable (best: unchanged 10-K, PSR 0.79 vs 0.99286); profitability not testable (58.6% data). Family closed.
 
@@ -86,5 +87,5 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
   - **List journeys** (`list_journeys.py`): when names made the trade windows, the stock screens or the ETF screen, how they rode, and run-up signs against near-misses that never entered.
     - Descriptive only; `lj_*` tables.
     - Reconstructed history uses today's S&P 100 and ETF list, so it favours survivors.
-- Phase 18 (V2_PROMPT §8n, owner's spec 2026-12-30): `candles_15m` (BTC and ETH, Coinbase 15m, hourly top-up job), `vwap_events.py`. F28: the gate failed and P18.3 is not built; awaiting the owner's review.
+- Phase 18 (V2_PROMPT §8n, owner's spec 2026-12-30): `candles_15m` (BTC and ETH, Coinbase 15m, hourly top-up job), `vwap_events.py`. F28-F30: 300 VWAP tests (crypto, crypto up days, Nasdaq 5m SIP in stocks.db `eq_bars_5m`), none passes; P18.3 is not built and the family is closed.
 - Failures are never deleted: every trial counts in A2's N.

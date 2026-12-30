@@ -104,6 +104,8 @@ def us_anchor(day):
 def session_start(ts, anchor):
     if anchor == "utc":
         return ts // 86400 * 86400
+    if anchor == "rth":                     # P18.4: stock bars, regular hours only; the session is the day
+        return us_anchor(datetime.fromtimestamp(ts, timezone.utc).astimezone(NY).date())
     d = datetime.fromtimestamp(ts, timezone.utc).date()
     for k in (1, 0, -1):
         a = us_anchor(d + timedelta(days=k))

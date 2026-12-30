@@ -24,7 +24,7 @@ closed family's trials keep counting.
 | B9 | Profitability factor with complete data | not testable now | F23: 58.6% data coverage on free XBRL. |
 | B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | event study done 2026-12-30 (F28): 0 of 42 pass, H1 fails on both pairs, gate not met | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
 | B13 | B12 restricted to long events on a day that is up so far (owner's request after F28) | done 2026-12-30 (F29): 0 of 42 pass, gate not met | Second look after F28: Bonferroni over 84 tests (both sets). |
-| B14 | VWAP study on Nasdaq: QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN on 5m SIP bars, both event sets (below) | registered 2026-12-30 (V2_PROMPT 8n, P18.4) | Third look at the VWAP idea: Bonferroni over all 300 VWAP tests. The five stocks are today's largest, so they are survivor-biased. |
+| B14 | VWAP study on Nasdaq: QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN on 5m SIP bars, both event sets (below) | done 2026-12-30 (F30): 0 of 216 pass; family closed at 300 VWAP tests | Third look at the VWAP idea: Bonferroni over all 300 VWAP tests. The five stocks are today's largest, so they are survivor-biased. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
