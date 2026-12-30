@@ -906,7 +906,7 @@ list rule.
   - Coinbase Exchange 15m candles for BTC-USD and ETH-USD, 2 years backfilled, into their own table `candles_15m` (`candles_15m.py`).
   - Batch commits, restartable (§10.9); rehearsed on a scratch database first.
   - The collector tops it up hourly (job `candles_15m`; main.py changes, rebuild needed).
-- [ ] **P18.2 VWAP event ledger** (`vwap_events.py`, table `vwap_events`): the B12 ledger and its 42 tests, then FINDINGS F28 with the full table, whatever it shows. Stop here for the owner's review.
+- [x] *(2026-12-30: 0 of 42 pass; H1 fails on both pairs, so the P18.3 gate is not met. FINDINGS F28. Stopped for the owner's review.)* **P18.2 VWAP event ledger** (`vwap_events.py`, table `vwap_events`): the B12 ledger and its 42 tests, then FINDINGS F28 with the full table, whatever it shows. Stop here for the owner's review.
 - [ ] **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
   - Build `app/strategies/vwap_bounce.py`, at most 6 parameters: trend_bars, band_touch_atr, confirm (rejection-candle close or reclaim), stop (ATR buffer beyond VWAP), rr_ratio, use_shorts. Add a US-session filter only if H6 held.
   - Declared budget: 100 trials per pair at 15m, seed 10101.

@@ -6,6 +6,85 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F28. VWAP bounce on 15m BTC and ETH (Phase 18 event study): 0 of 42 tests pass; H1 fails on both pairs, so no strategy family is built
+
+*(2026-12-30. V2_PROMPT 8n, RESEARCH_BACKLOG B12; definitions and tests were declared before any data was fetched. `vwap_events.py`, tables `vwap_events` and `vwap_tests`.)*
+
+**What was tested.**
+- Every pullback to session VWAP after a trend, on Coinbase 15m bars for BTC-USD and ETH-USD, 2025-01-01 to 2026-12-29.
+- Two anchors: 00:00 UTC, and the US cash open at 09:30 New York.
+- 8,753 events in total: BTC 4,325, ETH 4,428. By type: BTC near-miss 1235 (held 30 %); BTC penetration 1459 (held 9 %); BTC touch 1631 (held 27 %); ETH near-miss 1303 (held 30 %); ETH penetration 1392 (held 10 %); ETH touch 1733 (held 28 %).
+- 42 declared tests (7 hypotheses x 3 horizons x 2 pairs). The pass bar is Bonferroni p < 0.05 / 42 = 0.00119.
+
+**Result.** Nothing passes.
+- **H1, the gate:** returns after an event are within a basis point or two of what any bar in the same trend state earned, at +4, +8 and +16 bars, on both pairs. Every H1 p is between 0.37 and 0.64.
+- **Closest to the bar:** ETH's first retest beat later retests at +16 bars (H2, p 0.010) and +8 bars (p 0.021). That is about nine times the bar, and BTC shows nothing like it (p 0.11-0.20).
+- **H7:** crossings at arming have no relation to the outcome (|rho| < 0.03).
+
+**What it means.** A pullback to VWAP in a trend, as defined here, adds nothing to the trend itself on these two pairs in these two years.
+- The raw effects are a few basis points.
+- That is below Coinbase's costs per round trip. A strategy would need far more than this even if a test had passed.
+- VWAP "held" after only 9-30 % of events: price usually crossed back within four hours.
+
+**Consequence.**
+- The P18.3 gate (H1 on both pairs at any horizon) is not met, so `strategies/vwap_bounce.py` is not built and no trial budget is spent. This is the finding.
+- A different definition is a new registration, and these 42 tests count as its prior trials.
+- Nothing else changes: the forward tests, the playbox and the budgets are untouched.
+
+**The full table.** n1 and mean1 are the tested group; n2 and mean2 the comparison. For H1 the comparison is every bar in trend state (signed). Returns are in the trend direction, in basis points, without costs.
+
+| hyp | pair | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H1 | BTC | 4 | 3395 | 59648 | +0.21 | +0.37 | -0.173 | 0.569 | fail |
+| H1 | BTC | 8 | 2752 | 59636 | +1.20 | +0.71 | +0.318 | 0.375 | fail |
+| H1 | BTC | 16 | 2087 | 59612 | +1.90 | +1.37 | +0.200 | 0.421 | fail |
+| H1 | ETH | 4 | 3495 | 59948 | +0.88 | +1.12 | -0.175 | 0.569 | fail |
+| H1 | ETH | 8 | 2825 | 59936 | +2.34 | +1.89 | +0.207 | 0.418 | fail |
+| H1 | ETH | 16 | 2074 | 59911 | +1.66 | +3.05 | -0.360 | 0.641 | fail |
+| H2 | BTC | 4 | 1617 | 1778 | +1.06 | -0.57 | +0.946 | 0.172 | fail |
+| H2 | BTC | 8 | 1531 | 1221 | +2.22 | -0.08 | +0.854 | 0.197 | fail |
+| H2 | BTC | 16 | 1337 | 750 | +3.89 | -1.63 | +1.238 | 0.108 | fail |
+| H2 | ETH | 4 | 1604 | 1891 | +1.92 | +0.00 | +0.779 | 0.218 | fail |
+| H2 | ETH | 8 | 1514 | 1311 | +5.87 | -1.74 | +2.040 | 0.0207 | fail |
+| H2 | ETH | 16 | 1304 | 770 | +7.14 | -7.60 | +2.318 | 0.0103 | fail |
+| H3 | BTC | 4 | 1887 | 1507 | -0.12 | +0.62 | -0.421 | 0.663 | fail |
+| H3 | BTC | 8 | 1533 | 1218 | +0.39 | +2.25 | -0.692 | 0.756 | fail |
+| H3 | BTC | 16 | 1149 | 937 | +1.98 | +1.86 | +0.027 | 0.489 | fail |
+| H3 | ETH | 4 | 1884 | 1611 | -1.33 | +3.48 | -1.941 | 0.974 | fail |
+| H3 | ETH | 8 | 1557 | 1268 | +2.43 | +2.24 | +0.049 | 0.48 | fail |
+| H3 | ETH | 16 | 1133 | 941 | -0.70 | +4.51 | -0.833 | 0.797 | fail |
+| H4 | BTC | 4 | 1834 | 1561 | -0.38 | +0.90 | -0.735 | 0.769 | fail |
+| H4 | BTC | 8 | 1601 | 1151 | +1.55 | +0.72 | +0.306 | 0.38 | fail |
+| H4 | BTC | 16 | 1259 | 828 | +4.01 | -1.29 | +1.246 | 0.106 | fail |
+| H4 | ETH | 4 | 1909 | 1586 | +0.62 | +1.20 | -0.228 | 0.59 | fail |
+| H4 | ETH | 8 | 1645 | 1180 | +3.21 | +1.13 | +0.540 | 0.295 | fail |
+| H4 | ETH | 16 | 1257 | 817 | -0.39 | +4.82 | -0.828 | 0.796 | fail |
+| H5 | BTC | 4 | 1007 | 1273 | +0.13 | +1.04 | -0.440 | 0.67 | fail |
+| H5 | BTC | 8 | 831 | 1058 | +4.34 | +1.20 | +0.996 | 0.16 | fail |
+| H5 | BTC | 16 | 612 | 811 | +5.54 | +1.50 | +0.759 | 0.224 | fail |
+| H5 | ETH | 4 | 1065 | 1394 | +2.07 | -0.51 | +0.893 | 0.186 | fail |
+| H5 | ETH | 8 | 862 | 1151 | +3.19 | -0.21 | +0.798 | 0.212 | fail |
+| H5 | ETH | 16 | 612 | 857 | -2.93 | +1.71 | -0.633 | 0.736 | fail |
+| H6 | BTC | 4 | 1539 | 1942 | +0.39 | -0.09 | +0.290 | 0.386 | fail |
+| H6 | BTC | 8 | 1349 | 1654 | +2.26 | -0.75 | +1.189 | 0.117 | fail |
+| H6 | BTC | 16 | 1139 | 1343 | +2.63 | +0.18 | +0.618 | 0.268 | fail |
+| H6 | ETH | 4 | 1631 | 1968 | +1.09 | -0.15 | +0.519 | 0.302 | fail |
+| H6 | ETH | 8 | 1405 | 1693 | +4.24 | -1.31 | +1.569 | 0.0583 | fail |
+| H6 | ETH | 16 | 1149 | 1348 | +3.05 | +0.00 | +0.538 | 0.295 | fail |
+| H7 | BTC | 4 | 3395 | – | – | – | -0.007 | 0.696 | fail |
+| H7 | BTC | 8 | 2752 | – | – | – | -0.011 | 0.549 | fail |
+| H7 | BTC | 16 | 2087 | – | – | – | -0.028 | 0.201 | fail |
+| H7 | ETH | 4 | 3495 | – | – | – | -0.002 | 0.9 | fail |
+| H7 | ETH | 8 | 2825 | – | – | – | +0.015 | 0.415 | fail |
+| H7 | ETH | 16 | 2074 | – | – | – | +0.012 | 0.586 | fail |
+
+**Implementation notes.**
+- Horizons with a missing stored bar inside them were dropped. Coinbase is missing 43 and 45 of about 70,000 bars.
+- H4 splits at the pair's median approach speed over all its events.
+- H5 was tested as "near-miss > touch". Its failure is not evidence that near-misses are at least as good as touches.
+- Welch tests use Student's t with Welch-Satterthwaite degrees of freedom.
+- Before the run, three events were recomputed by hand from raw bars (VWAP, zone distance, +4-bar return): they match.
+
 ## F27. Forward-test signals now come from the engine itself (P4.6); parameters unchanged, the F13 and F19 clocks continue
 
 *2026-12-22. Owner's spec P4.6. A change of plumbing, not a test: no

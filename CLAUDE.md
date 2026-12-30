@@ -48,6 +48,7 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
 - **F25:** Treasury month-end rule (P10.4): FAIL vs buy-and-hold for IEF and TLT (PSR 0.68), though it earned more (TLT 5.3% vs 3.3% a year) with a third of the drawdown; vs cash it wins at PSR 0.999+ (information only). No forward test earned; a cash-alternative forward test would be a new registration (backlog B11).
 - **F26:** Crash-risk composite (P7.11, context only), 1997-2026 without the HY spread; funding = CP - T-bill, SOFR - EFFR only as fallback (revised 2026-12-15): crash peaks 42-72; above 65 twice (one hit a year late, one after the bottom); above 50, 4 hits of 5. Not a timing signal.
 - **F27:** Forward-test signals now come from the engine (P4.6, `live_signals.py`), chained to the candle commit. Parameters, pass rules and the F13/F19 clocks unchanged. Evidence: 4 of 4 TradingView alerts bar-exact on finished candles (consistent, not proof). Engine signals never count toward P4.3.
+- **F28:** VWAP bounce on 15m BTC and ETH (Phase 18 event study, 8,753 events): 0 of 42 tests pass. H1 fails on both pairs, so no strategy family is built.
 - **F20:** Pre-registered cross-sectional 12-1 momentum, 9 sector + 17 country ETFs, N = 1: FAIL (excess Sharpe -0.06, PSR 0.37). Same risk as equal weight, no selection skill. Closed; variants need their own registration.
 - **F23:** Seven stock factors on point-in-time S&P 500, 2017-2026: FAIL, 0 of 6 testable (best: unchanged 10-K, PSR 0.79 vs 0.99286); profitability not testable (58.6% data). Family closed.
 
@@ -84,4 +85,5 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
   - **List journeys** (`list_journeys.py`): when names made the trade windows, the stock screens or the ETF screen, how they rode, and run-up signs against near-misses that never entered.
     - Descriptive only; `lj_*` tables.
     - Reconstructed history uses today's S&P 100 and ETF list, so it favours survivors.
+- Phase 18 (V2_PROMPT §8n, owner's spec 2026-12-30): `candles_15m` (BTC and ETH, Coinbase 15m, hourly top-up job), `vwap_events.py`. F28: the gate failed and P18.3 is not built; awaiting the owner's review.
 - Failures are never deleted: every trial counts in A2's N.

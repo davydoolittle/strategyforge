@@ -22,7 +22,7 @@ closed family's trials keep counting.
 | B10 | Treasury month-end rule, cost-inclusive (hold IEF or TLT in the last five trading days of the month, cash otherwise) vs buy-and-hold | done 2026-11-27 (F25): FAIL vs buy-and-hold; beats cash (information only) | Counts F24 as trial 1 of the family; the effect is published (index extension) and may fade. |
 | B11 | Month-end Treasury exposure vs cash, forward only from 2026-12 | registered (V2_PROMPT P10.5), approved 2026-11-27; forward from 2026-12, verdict at 72 months (2032-11) | F25: beats cash at PSR 0.999+ in history (information only); a forward test would be trial 2 of the family. |
 | B9 | Profitability factor with complete data | not testable now | F23: 58.6% data coverage on free XBRL. |
-| B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | registered (V2_PROMPT 8n, Phase 18), owner's spec 2026-12-30 | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
+| B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | event study done 2026-12-30 (F28): 0 of 42 pass, H1 fails on both pairs, gate not met | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
