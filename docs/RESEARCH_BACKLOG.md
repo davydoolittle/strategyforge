@@ -23,6 +23,7 @@ closed family's trials keep counting.
 | B11 | Month-end Treasury exposure vs cash, forward only from 2026-12 | registered (V2_PROMPT P10.5), approved 2026-11-27; forward from 2026-12, verdict at 72 months (2032-11) | F25: beats cash at PSR 0.999+ in history (information only); a forward test would be trial 2 of the family. |
 | B9 | Profitability factor with complete data | not testable now | F23: 58.6% data coverage on free XBRL. |
 | B12 | VWAP bounce on 15m BTC-USD and ETH-USD: event study first (below), a strategy family only if H1 passes the gate | event study done 2026-12-30 (F28): 0 of 42 pass, H1 fails on both pairs, gate not met | New timeframe and family; counts nothing from F9-F11. B7 (15m squeeze) stays separate. |
+| B13 | B12 restricted to long events on a day that is up so far (owner's request after F28) | registered 2026-12-30 (V2_PROMPT 8n, P18.2b), run once | Second look after F28: Bonferroni over 84 tests (both sets). |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -79,6 +80,20 @@ A session runs to the next anchor.
 **Reporting.** The full 42-row table becomes FINDINGS F28 whatever it shows: n, means, statistic, p, pass or fail.
 
 **Gate (P18.3).** H1 passes on both pairs at one or more horizons, or no strategy family is built, and that is the finding.
+
+## B13. VWAP event study on up-so-far days: hypothesis list (declared 2026-12-30, after F28, before computing)
+
+The owner asked, after F28, for the B12 study restricted to trending (upward) days. Everything in B12 is unchanged except the following.
+
+- **Events:** long events only (trend state up), and only when the event bar's close is above the session's opening price.
+  - The opening price is the open of the anchor's first bar: 00:00 UTC for the UTC anchor, 09:30 New York for the US anchor.
+  - This is known at the event, with no look-ahead (the owner's choice over a daily-trend rule or the day's own close).
+- **H1 benchmark:** every up trend-state bar whose close is above its session's opening price (either anchor, deduplicated by bar).
+- **H6:** each anchor uses its own session open.
+- **Tests:** the same 7 hypotheses x 3 horizons x 2 pairs = 42.
+- **Pass bar:** Bonferroni over both sets, the 42 tests in F28 plus these 42: one-sided p < 0.05 / 84 = 0.000595 (two-sided for H7) (owner's choice).
+- **Gate:** P18.3 opens only if H1 passes this bar on both pairs at one or more horizons. The strategy would then trade long only, on up-so-far days.
+- **Reporting:** the result is FINDINGS F29, whatever it shows. The F28 tables (`vwap_tests`) are kept; this set goes to `vwap_tests_upday`.
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 
