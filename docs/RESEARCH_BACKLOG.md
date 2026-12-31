@@ -28,7 +28,7 @@ closed family's trials keep counting.
 | B15 | Crypto cross-sectional momentum (from a Simple Trader reel, Jan 2023 screener example). Hypothesis: among liquid Coinbase USD pairs, the top decile by 1-month return outperforms the universe over the next 1-4 weeks (Liu & Tsyvinski). Optional filter, tested second: entry only on a retest of the broken 20-day high within 1.5%. | queued | Needs: daily bars for all Coinbase USD pairs, delisted ones included (survivorship risk; whether the products API exposes delisted status is still to be checked and noted here), a $ volume floor, a weekly-rebalance paper basket and a declared budget. Not to be built as a discretionary "horizontal line" strategy. The reel's 10%-risk sizing and affiliate funnel are recorded as the reason the source is not treated as evidence. |
 | B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | done 2026-12-31 (F31): 0 of 18 pass, gate not met; family closed at 318 tests | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
 | B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F32): 0 of 54 pass; family closed at 372 tests | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
-| B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | P19.0 done 2026-12-31 (F33); P19.1 waits for the owner's go | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
+| B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | P19.0 done 2026-12-31 (F33); P19.1 declared 2026-12-31 (590 tests), run once | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -301,6 +301,68 @@ The owner asked for B16 on the Nasdaq bars after F31.
 - the "lower high" definition for H3;
 - the H6 measure;
 - whether the 372 Phase 18 tests count (they are a different family, so I would say not).
+
+**P19.1 declarations** (2026-12-31, before computing; the owner said "use your recommendations"):
+
+**Series** (16 of them):
+- crypto 1h: BTC-USD, ETH-USD, SOL-USD, XRP-USD, each from its first stored bar;
+- 15m: BTC-USD and ETH-USD, event bars from 2025-01-01;
+- daily: the research ten (SPY, QQQ, IWM, EFA, EEM, TLT, IEF, GLD, DBC, UUP) from snapshot `etf-2026-10-30`.
+
+Crypto event bars end 2026-12-29 23:59 UTC; the ETFs end at the snapshot's end (2026-10-30).
+
+**ATR:** Wilder ATR(14) at the bar before the event, i-1.
+
+**Sweep event**, for a long at bar i (mirrored for a short, with highs):
+- L = the lowest low of bars i-N .. i-1;
+- low[i] <= L - 0.1 x ATR, and close[i] > L;
+- a bar that sweeps both sides is dropped.
+
+**Recorded per event:**
+- d = +1 for a low sweep (the reversal direction);
+- depth = (L - low) / ATR; speed = (high - low) / ATR;
+- level age = i minus the bar of L (the latest bar, on ties);
+- equal-lows: another bar at least 3 bars from L's bar, inside the window, with a low within 0.2 ATR above L.
+
+**HTF trend:**
+- 1h and 15m: the last completed UTC day's close against its 50-day SMA, from the series' own bars;
+- daily: the previous close against the 200-day SMA.
+- Aligned means d = +1 in an uptrend, or d = -1 in a downtrend. Events with no SMA yet are left out of H2.
+
+**Outcomes:**
+- d x (close[i+h] / close[i] - 1) at h = 4, 8 and 16 bars, and MFE/MAE over 16 bars in ATR.
+- For crypto, a horizon is dropped if a bar is missing. For ETFs, bars are trading days.
+
+**Structure shift (H3):**
+- The reference is the most recent pivot high before i: a bar j <= i-2 whose high exceeds the highs of j-1 and j+1.
+- A shift is a close above that high within bars i+1 .. i+4. Mirrored with a pivot low for a short.
+- Both groups in H3 measure returns from close[i+4], the moment the shift is known, so the 4-bar window cannot leak into the outcome.
+
+**De-clustering:** in time order per test sample, an event is kept only if no kept event lies within the previous h bars.
+
+**Tests,** for each series x N in {20, 50} x h in {4, 8, 16}, 16 x 2 x 3 = 96 per hypothesis:
+
+| | Test |
+|---|---|
+| H1 | One-sample t, one-sided, on the excess d x (ret_h - mu_h). mu_h is the series' mean h-bar return over every bar in its window, so "unconditional" means the plain drift, signed like the event. |
+| H2 | Welch, one-sided: HTF-aligned > counter-trend. |
+| H3 | Welch, one-sided: shift > no shift, returns from i+4. |
+| H4 | Welch, one-sided: equal-lows > single-swing. |
+| H5 | Welch, one-sided: shallow-fast (depth < 0.5 and range > 1.5 ATR) > deep-slow (depth >= 0.5 and range <= 1.5 ATR). Other events are left out. |
+| H7 | Welch, **two-sided**: sweeps (close back inside) vs breakouts (low <= L - 0.1 ATR and close <= L), both signed d = +1 for low sides. Breakouts are measured in the reversal direction, the mirror for highs. |
+
+**H6 (CRT weekly),** for each of 14 series: the 10 ETFs, plus the four crypto pairs as UTC daily bars built from complete 24-bar 1h days.
+- **Event:** in a week with Monday, Tuesday and Thursday bars, Tuesday's low is below Monday's low and Tuesday closes inside Monday's range.
+- **Outcome:** Tuesday close to Thursday close.
+- **Test:** Welch, one-sided, against every such week's Tuesday-to-Thursday return.
+
+**Family size:** 6 x 96 + 14 = 590 tests.
+- **Pass bar:** p < 0.05 / 590 = 0.0000847. H1-H6 must also have the stated sign.
+- Phase 18's 372 tests are not counted: they are a different family (VWAP and POC anchors).
+
+**Gate (P19.2):** H1 passes on at least 2 distinct symbols (BTC at 1h and BTC at 15m count as one) at one or more horizon, for either N.
+
+**Reporting:** FINDINGS F34 with the full table. Tables `sweep_events` and `sweep_tests`.
 
 **P19.2 gate:** as in V2_PROMPT 8o.
 

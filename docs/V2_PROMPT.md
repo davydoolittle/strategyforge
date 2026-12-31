@@ -937,7 +937,7 @@ Queued after Phase 18. P19.0 runs now. P19.1 and later run only after P18.3 is w
   - **One declared variant:** a stop at the prior 20-bar swing extreme minus 0.5 ATR instead of the fixed ATR stop, applied to all trades. One trial per strategy, recorded as a candidates row in its family's count (A2's N).
   - **Output:** a FINDINGS entry, shown on the dashboard's forward-trade autopsy panel.
   - **Unchanged:** the forward tests' parameters and clocks.
-- [ ] **P19.1 Event ledger** (hypotheses H1-H7 declared in B18; the exact test list and Bonferroni count are fixed in B18 before computing):
+- [ ] **P19.1 Event ledger** (hypotheses H1-H7 declared in B18; the full test list was declared 2026-12-31: 590 tests, p < 0.05/590):
   - **Data:** crypto 1h; 15m BTC and ETH (`candles_15m` exists); daily ETFs.
   - **Event:** a sweep event is a bar whose low is below the prior N-bar low by at least 0.1 ATR and that closes above that low (mirrored for highs), with N in {20, 50}. Equal-lows sub-type: two prior lows within 0.2 ATR.
   - **Recorded per event:** depth, speed, HTF trend, level age.
