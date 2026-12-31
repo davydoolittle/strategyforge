@@ -927,6 +927,7 @@ list rule.
   - H11a, H11b and H12: 18 tests, Bonferroni over 390. FINDINGS F36.
 - [x] *(2026-12-31: 0 of 90 pass; the family closes at 480 tests. FINDINGS F37.)* **P18.8 POC stack on daily ETFs** (owner's request after F36, declared in RESEARCH_BACKLOG B20 before computing): B19's rules on the ten research ETFs, counted in trading days. 90 tests, Bonferroni over 480. FINDINGS F37.
 - [x] *(2026-12-31: 0 of 54 pass; the family closes at 534 tests. FINDINGS F38.)* **P18.9 POC stack on Nasdaq 5m** (owner's request after F37, declared in RESEARCH_BACKLOG B21 before computing): B19's rules on B14's six symbols. Ranges stay within a session; the level set carries across sessions. 54 tests, Bonferroni over 534. FINDINGS F38.
+- [ ] **P18.10 POC stack on SOL and XRP 1h** (owner's request after F38, declared in RESEARCH_BACKLOG B22 before computing): B19's rules on 1h bars, after the flat-bar windows. 18 tests, Bonferroni over 552. FINDINGS F39.
 - [x] *(2026-12-31: gate not met. H1 failed in F28-F30 and the POC anchor's H8 failed in F31-F32, so `vwap_bounce.py` is not built and no budget is spent.)* **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
   - Build `app/strategies/vwap_bounce.py`, at most 6 parameters: trend_bars, band_touch_atr, confirm (rejection-candle close or reclaim), stop (ATR buffer beyond VWAP), rr_ratio, use_shorts. Add a US-session filter only if H6 held.
   - Declared budget: 100 trials per pair at 15m, seed 10101.

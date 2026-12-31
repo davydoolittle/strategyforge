@@ -61,3 +61,4 @@ they are made.
 | 2026-12-31 | P18.8 run once as declared (B20): 0 of 90 pass (F37). The VWAP/POC family is closed at 480 tests. | FINDINGS F37 |
 | 2026-12-31 | Case for reopening the VWAP/POC family (closed at 480, F37): the owner asked for the POC stack on the Nasdaq 5-minute stocks. Registered as P18.9 (B21) before computing. My readings: ranges stay within a session; the 12-POC level set carries across sessions. Bonferroni over 534. | RESEARCH_BACKLOG B21 |
 | 2026-12-31 | P18.9 run once as declared (B21): 0 of 54 pass (F38). The VWAP/POC family is closed at 534 tests. | FINDINGS F38 |
+| 2026-12-31 | Case for reopening the VWAP/POC family (closed at 534, F38): the owner asked for the POC stack on SOL and XRP 1h. Registered as P18.10 (B22) before computing, with B18's flat-bar window rule. Bonferroni over 552. | RESEARCH_BACKLOG B22 |
