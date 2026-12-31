@@ -579,5 +579,15 @@
    "made_by": "system_status.py via web.py",
    "updated": "each page load (davesbridge cached 60 s)"
   }
+ },
+ "panel_research": {
+  "term": "Research queue",
+  "remember": "The list of ideas to test, what has been tested in each kind of edge, and the latest results.",
+  "plain": "Each idea waits in the queue until a person declares exactly what will be tested. A nightly job then runs at most one declared study and writes the result, pass or fail. A weekly scout only proposes ideas from papers; it never queues or tests anything.",
+  "provenance": {
+   "from": "docs/backlog.yaml, copied into forge.db research_* tables; FINDINGS headings",
+   "made_by": "research_queue.py, research_runner.py, scout.py",
+   "updated": "runner nightly 02:00 UTC, scout Mondays 03:00 UTC, queue at each sync from claude-dev"
+  }
  }
 }
