@@ -123,7 +123,10 @@ JOB_SPECS = [
     # marks forward, applies the fixed purge rule, runs 300 trials (~1 min)
     # and freezes one version; the daily pass marks every live version.
     # part C (8m part C): one round per group (crypto, etf), each with its own freeze, live cap and the 26-week screen
-    ("playbox", "sun@20:00", "playbox.py --round", 1800),
+    ("playbox", "sun@20:00", "playbox.py --round", 3600),
+    # part C2: 5-minute SIP bars for the nasdaq5m group, appended after each US session;
+    # never rewrites a stored bar, refuses a symbol whose split-adjusted history moved
+    ("eq_bars_5m", "daily@22:30", "eq_bars_5m.py --topup", 1800),
     # Phase 20 (V2_PROMPT 8p): the research runner. At most one queued event
     # study a night, with a reviewed evaluator and its data present. It writes
     # only research_* tables through a fenced connection, never builds a family,

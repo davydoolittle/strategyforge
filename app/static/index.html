@@ -652,7 +652,7 @@ async function loadPlaybox() {
       ["fwd max dd %", (v) => fmt(f(v, "dd_pct"), 1)], ["26-week look", look, true],
       ["note", (v) => v.retired_reason ? `retired ${v.retired_at}: ${v.retired_reason}` : "", true],
     ], vs, d.missing || `no ${g} versions yet`);
-    return el("div", {}, el("h3", {}, g === "etf" ? "ETFs (daily)" : "Crypto (1h, 4h, 1d)"), el("div", { class: "scroll" }, t));
+    return el("div", {}, el("h3", {}, { etf: "ETFs (daily)", nasdaq5m: "Nasdaq stocks (5-minute, regular hours)" }[g] || "Crypto (1h, 4h, 1d)"), el("div", { class: "scroll" }, t));
   }));
   const im = d.improving;
   $("pb-foot").textContent = `${d.trials_total} trials in the ledger · ${d.live ?? 0} live, ${d.retired ?? 0} retired`

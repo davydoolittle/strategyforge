@@ -94,7 +94,7 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
     - The fixed purge rule retires versions and never deletes them.
     - Its trials are not in A2's N; they are counted in its own ledger.
     - A version worth trading needs a fresh N = 1 registration.
-    - Part C (approved 2026-12-31): separate crypto and etf groups (nasdaq5m is C2, not built), playbox-only families donchian and revert (the optimizer refuses them), and the promotion screen: one look per version at 26 weeks (>= 20 trades, beats holding, PSR of excess >= 0.95). Only an eligible version may be registered, as an N = 1 forward test over 52 weeks.
+    - Part C (approved 2026-12-31): separate crypto, etf and nasdaq5m groups (nasdaq5m: QQQ + 5 largest on 5m SIP bars, topped up daily by `eq_bars_5m.py --topup`), playbox-only families donchian and revert (the optimizer refuses them), and the promotion screen: one look per version at 26 weeks (>= 20 trades, beats holding, PSR of excess >= 0.95). Only an eligible version may be registered, as an N = 1 forward test over 52 weeks.
   - **List journeys** (`list_journeys.py`): when names made the trade windows, the stock screens or the ETF screen, how they rode, and run-up signs against near-misses that never entered.
     - Descriptive only; `lj_*` tables.
     - Reconstructed history uses today's S&P 100 and ETF list, so it favours survivors.

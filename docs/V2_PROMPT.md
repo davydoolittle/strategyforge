@@ -910,7 +910,7 @@ list rule.
 
 Playbox trials still do not enter A2's N; they are counted in the playbox ledger.
 
-- [ ] *(2026-12-31: crypto and etf groups built (C1); nasdaq5m is C2, not built.)* **P17.4 Markets, as separate groups.** Each group has its own weekly round, freeze, ledger, live cap of 26 and section on the panel. Versions in different groups never retire each other.
+- [x] *(2026-12-31: crypto and etf built (C1); nasdaq5m built (C2) with the `eq_bars_5m` top-up job and the engine's 5-minute source; its 300 trials a week and 3-year history were fixed by the timing rehearsal, DECISION_LOG.)* **P17.4 Markets, as separate groups.** Each group has its own weekly round, freeze, ledger, live cap of 26 and section on the panel. Versions in different groups never retire each other.
   - **crypto:** as part A: BTC, ETH, SOL, XRP at 1h, 4h and 1d; 300 trials a week (240 single, 60 combinations).
   - **etf:** the ten research ETFs (`equities.UNIVERSE`) at 1d.
     - Bars come from forge.db `candles`, refreshed by the Sunday jobs. That is not the frozen snapshot, because forward judging needs new bars.

@@ -83,6 +83,46 @@ def check_session_bars(pair, ts, tf_seconds):
             raise ValueError(f"{pair}: {day} is not a finished trading day")
 
 
+# Phase 17 part C2: 5-minute US stock bars (stocks.db eq_bars_5m, regular hours),
+# picked by tf_seconds == INTRADAY_TF. Costs: the symbol's `instruments` row if it
+# has costs (QQQ), else QQQ's spread and slippage (the tracker's stock rows carry no
+# costs, and filling them in would put the stocks in the ETF code paths). Commission 0, Reg-T leverage 2.
+# Positions may be held overnight; a stop gapped through at the open fills at the open.
+INTRADAY_TF = 300
+INTRADAY_COST_PROXY = "QQQ"
+
+
+def intraday_instrument(conn, pair):
+    """The symbol's row if it carries costs (QQQ); else QQQ's costs. The tracker's
+    stock rows have no spread_bps, and the engine never prices on crypto costs."""
+    try:
+        inst = instrument(conn, pair)
+    except ValueError:
+        inst = None                                     # a row without costs
+    inst = inst or instrument(conn, INTRADAY_COST_PROXY)
+    if inst is None:
+        raise ValueError(f"{pair}: 5m bars need costs: no instruments row for {pair} or {INTRADAY_COST_PROXY}")
+    return {**inst, "symbol": pair, "session": "us_equity_5m"}
+
+
+def load_intraday(pair, end_ts, start_ts=None, stocks_conn=None):
+    import stocks                     # here, not at top: stocks imports main
+    c = stocks_conn or stocks.connect(ro=True)
+    rows = c.execute("SELECT ts, open, high, low, close, volume FROM eq_bars_5m WHERE symbol=? AND ts<=? AND ts>=?"
+                     " ORDER BY ts", (pair, end_ts, start_ts or 0)).fetchall()
+    if not rows:
+        raise RuntimeError(f"no 5m bars for {pair}")
+    return tuple([r[k] for r in rows] for k in range(6))
+
+
+def check_intraday_bars(pair, ts, now=None):
+    import eq_bars_5m
+    now = now if now is not None else datetime.now(timezone.utc).timestamp()
+    for t in ts:
+        if not eq_bars_5m.regular(t) or t + INTRADAY_TF > now:
+            raise ValueError(f"{pair}: {datetime.fromtimestamp(t, tz=timezone.utc)} is not a finished regular-hours bar")
+
+
 def session_pairs(conn, pair):
     """Pairs in candles trading the same session as `pair`, itself included, so
     a crypto cross-check never reaches an ETF or the reverse (P9.1)."""
@@ -154,16 +194,21 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
     TradingView alerts. Fills, sizing, stops, targets, trailing and flips are
     unchanged; a signal on the side already held is ignored, as in Pine."""
     fam = strategies.for_cfg(cfg)    # an unknown family fails before any work
-    inst = instrument(conn, pair)
+    intraday = tf_seconds == INTRADAY_TF
+    inst = intraday_instrument(conn, pair) if intraday else instrument(conn, pair)
     start_ts = int(datetime.fromisoformat(start_iso).replace(tzinfo=timezone.utc).timestamp())
     end_ts = int(datetime.fromisoformat(end_iso).replace(tzinfo=timezone.utc).timestamp())
     # cfg["history_start_ts"] (default None = all history): ignore candles
     # before it, so indicator warmup is the same as when a candidate's windows
     # were pinned even after older candles are backfilled.
-    ts, o, h, l, c, v = load_candles(conn, pair, end_ts, tf_seconds,
-                                     cfg.get("history_start_ts"), cfg.get("bars_snapshot"))
-    if inst:
-        check_session_bars(pair, ts, tf_seconds)
+    if intraday:
+        ts, o, h, l, c, v = load_intraday(pair, end_ts, cfg.get("history_start_ts"))
+        check_intraday_bars(pair, ts)
+    else:
+        ts, o, h, l, c, v = load_candles(conn, pair, end_ts, tf_seconds,
+                                         cfg.get("history_start_ts"), cfg.get("bars_snapshot"))
+        if inst:
+            check_session_bars(pair, ts, tf_seconds)
 
     n = len(ts)
     # stops and the trailing distance are sized from this ATR for every family

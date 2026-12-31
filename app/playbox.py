@@ -40,6 +40,8 @@ its own round, freeze, ledger, live cap of 26 and panel section; versions in
 different groups never retire or combine with each other.
   crypto  BTC ETH SOL XRP at 1h 4h 1d, 3-year history (part A, unchanged)
   etf     the ten research ETFs at 1d from forge.db candles, 10-year history
+  nasdaq5m  QQQ AAPL GOOGL MSFT NVDA AMZN at 5m (stocks.db eq_bars_5m, regular
+          hours, topped up daily), 3-year history, 300 trials (C2 rehearsal)
 The families include donchian and revert (playbox only). The promotion screen
 (P17.6) looks at each live version once, exactly 26 weeks (182 days) after its
 freeze. It is eligible if it has at least 20 forward trades, a forward return
@@ -65,6 +67,7 @@ import time
 from datetime import datetime, timezone
 
 import engine
+import eq_bars_5m
 import equities
 import main
 import strategies
@@ -84,8 +87,27 @@ WARMUP_DAYS = 400                 # candles loaded before the scored window (300
 GROUPS = {
     "crypto": {"pairs": None, "tfs": None, "history_days": None, "warmup_days": None},  # None: part A's constants
     "etf": {"pairs": tuple(equities.UNIVERSE), "tfs": ("1d",), "history_days": 3650, "warmup_days": 500},
+    # C2: trials and history fixed by the 2026-12-31 timing rehearsal (DECISION_LOG): 300 a week, 3 years.
+    # Warmup 10 days covers the engine's 300 bars (78 regular-hours bars a session).
+    "nasdaq5m": {"pairs": tuple(eq_bars_5m.SYMBOLS), "tfs": ("5m",), "history_days": 3 * 365, "warmup_days": 10},
 }
+EXTRA_TFS = {"5m": engine.INTRADAY_TF}           # bar lengths outside part A's TFS (crypto keeps TFS)
 SCREEN_DAYS, SCREEN_TRADES, SCREEN_PSR = 182, 20, 0.95
+
+
+def tf_s(tf):
+    return TFS[tf] if tf in TFS else EXTRA_TFS[tf]
+
+
+_stocks = None
+
+
+def stocks_ro():
+    global _stocks
+    if _stocks is None:
+        import stocks
+        _stocks = stocks.connect(ro=True)
+    return _stocks
 
 
 def g_pairs(grp):
@@ -197,22 +219,24 @@ def sharpe(rets):
 
 def single_cfg(family, pair, tf, rng):
     fam = strategies.get(family)
-    cfg = fam.for_timeframe(fam.sample_cfg(rng), TFS[tf])
+    cfg = fam.for_timeframe(fam.sample_cfg(rng), tf_s(tf))
     cfg["tick_size"] = main.TICK_SIZE.get(pair, cfg.get("tick_size"))
     return cfg, fam.cfg_ok(cfg)
 
 
-def group_of_pair(pair):
-    return next((g for g in GROUPS if pair in g_pairs(g)), "crypto")
+def group_of_pair(pair, tf=None):
+    if tf in GROUPS["nasdaq5m"]["tfs"]:
+        return "nasdaq5m"                              # QQQ is in etf (1d) and nasdaq5m (5m): the bar decides
+    return next((g for g in ("crypto", "etf") if pair in g_pairs(g)), "crypto")
 
 
 def run(conn, pair, tf, cfg, hist_start, end_ts):
     """Engine trades with signal in [hist_start, end_ts], candles before
     hist_start - the group's warmup ignored, so the result does not drift as
     older candles are backfilled."""
-    warm = g_warm(group_of_pair(pair))
+    warm = g_warm(group_of_pair(pair, tf))
     cfg = {**cfg, "history_start_ts": hist_start - warm * DAY}
-    r = engine.backtest(conn, pair, cfg, iso(hist_start), iso(end_ts), TFS[tf])
+    r = engine.backtest(conn, pair, cfg, iso(hist_start), iso(end_ts), tf_s(tf))
     return r
 
 
@@ -235,6 +259,11 @@ def last_closed(conn, grp="crypto"):
     stored complete), so a forward signal is always on a later bar."""
     if grp == "crypto":
         return last_closed_hour(conn)
+    if grp == "nasdaq5m":                              # stocks.db; stored bars are finished bars
+        pairs = g_pairs(grp)
+        rows = stocks_ro().execute(f"SELECT symbol, MAX(ts) FROM eq_bars_5m WHERE symbol IN"
+                                   f" ({','.join('?' * len(pairs))}) GROUP BY symbol", pairs).fetchall()
+        return min(m for _, m in rows) + engine.INTRADAY_TF - 1 if len(rows) == len(pairs) else None
     pairs = g_pairs(grp)
     rows = conn.execute(f"SELECT pair, MAX(ts) FROM candles WHERE pair IN ({','.join('?' * len(pairs))})"
                         " GROUP BY pair", pairs).fetchall()
@@ -243,7 +272,11 @@ def last_closed(conn, grp="crypto"):
     return min(m for _, m in rows) + DAY - 1
 
 
-def close_at(conn, pair, ts):
+def close_at(conn, pair, ts, tf=None):
+    if group_of_pair(pair, tf) == "nasdaq5m":
+        r = stocks_ro().execute("SELECT close FROM eq_bars_5m WHERE symbol=? AND ts<=? ORDER BY ts DESC LIMIT 1",
+                                (pair, ts)).fetchone()
+        return r[0] if r else None
     r = conn.execute("SELECT close FROM candles WHERE pair=? AND ts<=? ORDER BY ts DESC LIMIT 1",
                      (pair, ts)).fetchone()
     return r[0] if r else None
@@ -286,7 +319,7 @@ def forward_path(conn, v, through):
     fwd = [t for t in r["trades"] if t["signal_ts"] >= v["freeze_ts"]]
     op = r["open_position"]
     unreal = op["unrealised"] if op and op["signal_ts"] >= v["freeze_ts"] else 0.0
-    px0 = close_at(conn, v["pair"], v["freeze_ts"])
+    px0 = close_at(conn, v["pair"], v["freeze_ts"], v["tf"])
     out, realised, n = [], 0.0, 0
     for d in range(v["freeze_ts"] // DAY, through // DAY + 1):
         end_d = min((d + 1) * DAY - 1, through)
@@ -294,7 +327,7 @@ def forward_path(conn, v, through):
         realised, n = sum(t["pnl"] for t in done), len(done)
         last = d == through // DAY
         total = realised + (unreal if last else 0.0)
-        px = close_at(conn, v["pair"], end_d)
+        px = close_at(conn, v["pair"], end_d, v["tf"])
         bench = (px / px0 - 1) * 100 if px0 and px else 0.0
         out.append((day_of(d * DAY), total / cap * 100, realised / cap * 100, bench, n + (1 if last and unreal else 0)))
     return out
