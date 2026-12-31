@@ -235,6 +235,7 @@ The scout runs in claude-dev, the only container with Claude Code. Schedule it o
 
 ```sh
 #!/bin/sh
+mkdir -p /mnt/user/appdata/strategyforge/data/logs
 docker exec claude-dev sh -c 'cd /work/app && python scout.py --run' >> /mnt/user/appdata/strategyforge/data/logs/scout.log 2>&1
 ```
 
