@@ -937,13 +937,13 @@ Queued after Phase 18. P19.0 runs now. P19.1 and later run only after P18.3 is w
   - **One declared variant:** a stop at the prior 20-bar swing extreme minus 0.5 ATR instead of the fixed ATR stop, applied to all trades. One trial per strategy, recorded as a candidates row in its family's count (A2's N).
   - **Output:** a FINDINGS entry, shown on the dashboard's forward-trade autopsy panel.
   - **Unchanged:** the forward tests' parameters and clocks.
-- [ ] **P19.1 Event ledger** (hypotheses H1-H7 declared in B18; the full test list was declared 2026-12-31: 590 tests, p < 0.05/590):
+- [x] *(2026-12-31: 0 of 590 pass; H1 fails on every series. FINDINGS F34.)* **P19.1 Event ledger** (hypotheses H1-H7 declared in B18; the full test list was declared 2026-12-31: 590 tests, p < 0.05/590):
   - **Data:** crypto 1h; 15m BTC and ETH (`candles_15m` exists); daily ETFs.
   - **Event:** a sweep event is a bar whose low is below the prior N-bar low by at least 0.1 ATR and that closes above that low (mirrored for highs), with N in {20, 50}. Equal-lows sub-type: two prior lows within 0.2 ATR.
   - **Recorded per event:** depth, speed, HTF trend, level age.
   - **Outcomes:** MFE/MAE and returns at +4, +8 and +16 bars, and a structure shift within 4 bars.
   - **Output:** a FINDINGS entry with the full table.
-- [ ] **P19.2 Gate:** build `app/strategies/sweep.py` only if H1 survives on at least 2 instruments at one or more horizons.
+- [x] *(2026-12-31: gate not met (F34). Neither `sweep.py` nor the CRT family is built.)* **P19.2 Gate:** build `app/strategies/sweep.py` only if H1 survives on at least 2 instruments at one or more horizons.
   - **Parameters**, at most 6: lookback_n, min_depth_atr, require_structure_shift, htf_align, stop = sweep extreme - buffer_atr, target = opposing level or rr_ratio.
   - **Budget:** 100 trials per instrument, seed 11101.
   - **Adversary:** on survivors with at least 30 OOS trades.

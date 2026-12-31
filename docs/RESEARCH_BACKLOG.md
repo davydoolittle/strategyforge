@@ -28,7 +28,7 @@ closed family's trials keep counting.
 | B15 | Crypto cross-sectional momentum (from a Simple Trader reel, Jan 2023 screener example). Hypothesis: among liquid Coinbase USD pairs, the top decile by 1-month return outperforms the universe over the next 1-4 weeks (Liu & Tsyvinski). Optional filter, tested second: entry only on a retest of the broken 20-day high within 1.5%. | queued | Needs: daily bars for all Coinbase USD pairs, delisted ones included (survivorship risk; whether the products API exposes delisted status is still to be checked and noted here), a $ volume floor, a weekly-rebalance paper basket and a declared budget. Not to be built as a discretionary "horizontal line" strategy. The reel's 10%-risk sizing and affiliate funnel are recorded as the reason the source is not treated as evidence. |
 | B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | done 2026-12-31 (F31): 0 of 18 pass, gate not met; family closed at 318 tests | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
 | B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F32): 0 of 54 pass; family closed at 372 tests | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
-| B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | P19.0 done 2026-12-31 (F33); P19.1 declared 2026-12-31 (590 tests), run once | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
+| B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -355,6 +355,12 @@ Crypto event bars end 2026-12-29 23:59 UTC; the ETFs end at the snapshot's end (
 - **Event:** in a week with Monday, Tuesday and Thursday bars, Tuesday's low is below Monday's low and Tuesday closes inside Monday's range.
 - **Outcome:** Tuesday close to Thursday close.
 - **Test:** Welch, one-sided, against every such week's Tuesday-to-Thursday return.
+
+**Data amendment** (2026-12-31, found while rehearsing and before any result was seen):
+- Bars with ATR = 0 are skipped.
+- Each crypto 1h series' window starts 30 days after its last zero-ATR bar.
+- **Why:** XRP-USD's 2021-06 to 2023-06 history is 17,984 flat placeholder bars, from Coinbase's suspension of XRP. SOL-USD had 56 flat bars at listing.
+- **New window starts:** XRP 2023-07-30 and SOL 2021-07-13. The same rule applies to H6's daily bars.
 
 **Family size:** 6 x 96 + 14 = 590 tests.
 - **Pass bar:** p < 0.05 / 590 = 0.0000847. H1-H6 must also have the stated sign.
