@@ -899,6 +899,66 @@ list rule.
     - **Base-rate features are fixed in the module's docstring.**
     - **The reconstruction reproduces the recorded trade-window lists** for the recorded closes checked on the scratch copy.
 
+### 8m part C — Wider playbox  (owner's request 2026-12-31; written for approval, NOT YET APPROVED)
+
+**Why.** F9-F40 searched history and found nothing that beats drift once trials are counted; every period here has now been looked at. The one clean test is data that does not exist yet. Part A already searches, freezes and judges forward, but on crypto only, with three families, and with no declared rule for when a version has earned a registration. Part C widens the search and fixes that rule now, before any version is scored against it.
+
+**Unchanged from part A:**
+- the walls (own `playbox_*` tables, fenced writes, no candidates, lineage, paper, signals or davesbridge);
+- the fixed scoring criterion and the purge rule;
+- the forward tests #3214, #4027, #5833 and P10.5, every budget in `optimizer.DECLARED_BUDGETS`, and the adversary.
+
+Playbox trials still do not enter A2's N; they are counted in the playbox ledger.
+
+- [ ] **P17.4 Markets, as separate groups.** Each group has its own weekly round, freeze, ledger, live cap of 26 and section on the panel. Versions in different groups never retire each other.
+  - **crypto:** as part A: BTC, ETH, SOL, XRP at 1h, 4h and 1d; 300 trials a week (240 single, 60 combinations).
+  - **etf:** the ten research ETFs (`equities.UNIVERSE`) at 1d.
+    - Bars come from forge.db `candles`, refreshed by the Sunday jobs. That is not the frozen snapshot, because forward judging needs new bars.
+    - The engine's ETF sessions and costs come from `instruments`.
+    - 300 trials a week (240 single, 60 combinations of live etf versions).
+    - History window: the trailing 10 years, because 3 years of daily bars give too few trades. Still at least 30 trades and the same Sharpe criterion.
+  - **nasdaq5m** (second, part C2): QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN on 5-minute SIP bars, regular hours. It needs two builds first:
+    - a daily Alpaca top-up job for stocks.db `eq_bars_5m`, which nothing refreshes now;
+    - an engine source for those bars, with regular-hours sessions and the instruments' costs.
+
+    Its trial count and history window are fixed by a timing rehearsal before its first round, written in DECISION_LOG and never changed.
+- [ ] **P17.5 Two new families**, ranges fixed now, drawn uniformly (whole numbers for N, M, H). They are registered for the engine, but no optimizer budget is declared for them, so the optimizer cannot search them.
+  - **donchian (breakout):**
+    - entry: a close beyond the prior N-bar high (long) or low (short), N 10-100;
+    - exit: a close beyond the opposite M-bar extreme, M 5-50 with M < N;
+    - ATR(14) stop at k = 1.5-4;
+    - direction: long only, or both.
+  - **revert (mean reversion):**
+    - z = (close - SMA N) / stdev N, with N 5-50;
+    - entry against the move when |z| >= e, with e 1.5-3;
+    - exit when z crosses 0 or after H bars, H 3-30;
+    - ATR(14) stop at k = 2-5;
+    - direction: long only, or both.
+  - No calendar family: F24's one calendar effect was already tested (F25), and a calendar family would re-mine it.
+- [ ] **P17.6 Promotion screen** (fixed now, never tuned):
+  - **One look per version,** at exactly 26 weeks (182 days) after its freeze. No earlier look counts, and there is no later second look.
+  - **Eligible** if at that look it has:
+    - at least 20 forward trades;
+    - a forward return above its benchmark;
+    - a PSR of daily excess returns (version minus benchmark) against 0 of at least 0.95.
+  - **If eligible:** an ntfy push "playbox eligible: vN <group> — human decision needed" and a flag on the panel.
+  - **If not eligible:** the version stays live under the purge rule, but it can never become eligible.
+  - **What eligible means:**
+    - It is a screen, not evidence.
+    - Each group freezes about 52 versions a year. With no real edge, about 5 % of those reaching the look pass by chance, so expect 2-3 false eligibles a year per group.
+  - **The only path to trading.** The owner may register an eligible version as an N = 1 forward test:
+    - cfg unchanged (F13);
+    - a fresh clock from the registration, 52 weeks and at least 30 trades;
+    - pass: PSR >= 0.95 of daily excess over buy-and-hold of the same instruments;
+    - its playbox record is cited, not counted.
+
+    A version that is not eligible cannot be registered from the playbox. Picking from the leaderboard is the selection this rule exists to stop.
+- [ ] **P17.7 Panel.** One section per group, plus an eligibility column: "look on <date>", then "eligible" or "not eligible".
+
+**Order.** C1 is P17.4's crypto and etf groups, P17.5, P17.6 and P17.7. C2 is nasdaq5m, with its top-up job and engine source. Each needs a collector rebuild.
+
+**Compute.** Crypto is unchanged. The etf round is 300 daily backtests, seconds each. nasdaq5m is set at its rehearsal.
+
 ## 8n. Phase 18 — VWAP bounce on 15m crypto: event study first  (owner's spec 2026-12-30, given as "Phase 10"; renumbered because Phase 10 and P10.1-P10.5 exist)
 
 **Scope.**
