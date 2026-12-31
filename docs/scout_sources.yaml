@@ -1,0 +1,24 @@
+# docs/scout_sources.yaml: the weekly scout's declared sources and limits (V2_PROMPT 8p, P20.3).
+# WebFetch is allowed only on these domains. A change here is a dated line in DECISION_LOG.
+budget_usd: 2.0
+max_proposals_per_week: 5
+model: null
+academic:
+  - name: "SSRN, Financial Economics Network: new papers"
+    url: "https://www.ssrn.com/index.cfm/en/fen/"
+    domains: ["ssrn.com", "papers.ssrn.com"]
+  - name: "arXiv q-fin.TR (Trading and Market Microstructure), new submissions"
+    url: "https://arxiv.org/list/q-fin.TR/new"
+    domains: ["arxiv.org", "export.arxiv.org"]
+# The owner's whitelist, to be supplied. Each entry: name, url, domains.
+practitioner: []
+# Never allowed, even if listed above: social media, video, chat, signal sellers.
+blocked_domains: ["youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com", "x.com", "twitter.com", "reddit.com", "t.me", "discord.com", "discord.gg", "stocktwits.com", "tradingview.com", "patreon.com", "linkedin.com", "medium.com"]
+# What we hold, so the scout can say whether a proposal's data is on hand. Descriptive.
+data_on_hand:
+  - "Coinbase 1h candles for BTC, ETH, SOL and XRP from 2021; 15m BTC and ETH"
+  - "Daily bars for ten research ETFs (SPY, QQQ, IWM, EFA, EEM, TLT, IEF, GLD, DBC, UUP) from inception, and 26 sector and country ETFs"
+  - "5-minute consolidated (SIP) bars for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN, 2016-2026, regular hours"
+  - "Point-in-time S&P 500 membership 2016 on, daily bars for part of it, SEC 8-K filings and XBRL company facts"
+  - "Macro context: FRED series, VIX, put/call, CAPE, Fear & Greed"
+  - "No options, futures, order-book, tick, fundamentals-vendor or alternative data"

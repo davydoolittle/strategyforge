@@ -996,7 +996,7 @@ Those stay human-queued actions under declared budgets.
   - an item that passes its gate becomes gate_passed, with an ntfy push "gate passed: <title> — human decision needed", and nothing is built.
 
   An evaluator is reviewed code, committed and rebuilt into the image before its item is queued. The runner never writes analysis code.
-- [ ] **P20.3 Weekly scout** (`scout.py`, claude-dev, Monday 03:00 UTC from an Unraid User Script). It is a `claude -p` run with a fixed prompt and restricted tools:
+- [x] *(2026-12-31: `scout.py`, `docs/scout_sources.yaml` (practitioner whitelist empty until the owner supplies it), scheduling in V2_INSTALL. Not run live yet.)* **P20.3 Weekly scout** (`scout.py`, claude-dev, Monday 03:00 UTC from an Unraid User Script). It is a `claude -p` run with a fixed prompt and restricted tools:
   - **Tools:** WebSearch, plus WebFetch limited to the declared domains. No Bash, no file tools, no MCP servers.
   - **Sources** (`docs/scout_sources.yaml`): SSRN finance new papers, arXiv q-fin.TR, and the owner's practitioner whitelist. No social media, no YouTube, no signal sellers.
   - **Output:** the model returns JSON. `scout.py` checks it and writes at most 5 proposals a week to backlog.yaml with status proposed, filling the intake template:

@@ -228,3 +228,20 @@ The dashboard checks this itself (`app/code_version.py`, 2026-12-15). A red
 Changes to `app/static/` (the page, explain.json, glossary.json) need neither:
 reload the page.
 
+
+## Weekly research scout (P20.3)
+
+The scout runs in claude-dev, the only container with Claude Code. Schedule it on Matrix with the User Scripts plugin (Settings → User Scripts → Add New Script, name `strategyforge-scout`), with this script:
+
+```sh
+#!/bin/sh
+docker exec claude-dev sh -c 'cd /work/app && python scout.py --run' >> /mnt/user/appdata/strategyforge/data/logs/scout.log 2>&1
+```
+
+Set the schedule to Custom, `0 3 * * 1`. User Scripts uses Matrix's local time, so if Matrix is not on UTC, shift the hour to match 03:00 UTC.
+
+**What it changes:** only `docs/backlog.yaml` (new items with status `proposed`) and the regenerated `docs/RESEARCH_BACKLOG.md`. It commits nothing: read the proposals in `git diff` and commit or discard them.
+
+**Spend:** capped by `budget_usd` in `docs/scout_sources.yaml`, $2 by default, and logged in forge.db `research_scout`.
+
+**Dry check, spending nothing:** `python scout.py --print-prompt`.
