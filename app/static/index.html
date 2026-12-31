@@ -297,6 +297,16 @@
   </section>
 
   <section class="wide">
+    <h2 data-g="panel_research">Research queue <small>declared event studies, at most one a night; proposals wait for a person (research_runner.py, scout.py)</small></h2>
+    <div id="rq-gate"></div>
+    <div class="scroll"><table id="rq-classes"><thead></thead><tbody></tbody></table></div>
+    <div class="scroll"><table id="rq-queue"><thead></thead><tbody></tbody></table></div>
+    <h3>Last 10 findings</h3>
+    <ul id="rq-findings"></ul>
+    <div id="rq-foot" class="muted"></div>
+  </section>
+
+  <section class="wide">
     <h2 data-g="panel_paper">Paper vs engine <small>reconciliation per TradingView alert (paper.py)</small></h2>
     <div class="controls"><label>strategy <select id="p-strat"></select></label></div>
     <div class="scroll"><table id="paper"><thead></thead><tbody></tbody></table></div>
@@ -635,6 +645,28 @@ async function loadPlaybox() {
   $("pb-foot").textContent = `${d.trials_total} trials in the ledger · ${d.live ?? 0} live, ${d.retired ?? 0} retired`
     + (im && im.n ? ` · beats its predecessor ${im.beat} of ${im.n} (sign test p ${fmt(im.sign_p, 2)})` : " · beats its predecessor: not enough shared forward days yet")
     + " · history Sharpe is the best of many tries, mostly selection; only forward columns count, and nothing here is a trade.";
+}
+
+/* ---------------- research queue (P20.4) ---------------- */
+async function loadResearch() {
+  let d;
+  try { d = await api("/api/research"); } catch (e) { fail($("rq-queue").tBodies[0], e); return; }
+  if (d.missing) { $("rq-foot").textContent = `${d.missing} · ${d.footer}`; return; }
+  $("rq-gate").replaceChildren(...(d.gate_passed || []).map((x) => el("p", {},
+    el("span", { class: "badge b-soft" }, "gate passed"), ` ${x.id} ${x.title}: awaiting a human decision. Nothing has been built.`)));
+  fillTable($("rq-classes"), [
+    ["edge class", (c) => c.edge_class, true], ["hypotheses tested", (c) => fmt(c.tested, 0)],
+    ["E[max SR] of that many null trials", (c) => c.ceiling_sigma === null ? "–" : `${fmt(c.ceiling_sigma, 2)} σ`],
+  ], d.classes, "nothing tested yet");
+  const badge = (st) => el("span", { class: "badge " + (st === "gate_passed" ? "b-soft" : st === "queued" || st === "running" ? "b-pass" : "b-none") }, st);
+  fillTable($("rq-queue"), [
+    ["id", (q) => q.id, true], ["status", (q) => badge(q.status), true], ["edge class", (q) => q.edge_class, true],
+    ["idea", (q) => q.title, true], ["tests", (q) => fmt(q.tests, 0)], ["family size", (q) => fmt(q.family_size, 0)],
+    ["findings", (q) => q.findings_ref || "", true],
+  ], d.queue, "the queue is empty");
+  $("rq-findings").replaceChildren(...d.findings.map((f) => el("li", {}, `${f.ref}. ${f.line}`)));
+  const sc = d.scout ? ` Last scout ${d.scout.run_at.slice(0, 10)}: ${d.scout.status}, $${fmt(d.scout.cost_usd, 2)} of $${fmt(d.scout.budget_usd, 2)}, ${d.scout.n_written} proposed.` : " The scout has not run yet.";
+  $("rq-foot").textContent = `${d.tested_total} hypotheses tested through this queue.${sc} ${d.ceiling_note} ${d.footer}`;
 }
 
 /* ---------------- jobs ---------------- */
@@ -1290,7 +1322,7 @@ async function boot() {
   $("status").textContent = "loading…";
   try { STRATS = await api("/api/strategies"); renderTree(); }
   catch (e) { fail($("tree"), e); }
-  await Promise.all([loadGlossary(), loadStatus(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadJourneys(), loadPlaybox(), loadScreen(),
+  await Promise.all([loadGlossary(), loadStatus(), loadCodeCheck(), loadCrash(), loadTrend(), loadWindows(), loadJournal(), loadTracker(), loadAutopsy(), loadJobs(), loadCands(), loadHealth(), loadPaper(), loadCandles(), loadJourneys(), loadPlaybox(), loadResearch(), loadScreen(),
                      loadPatterns(), loadInsider(), loadContext()]);
   decorate(document);
   $("status").textContent = "updated " + new Date().toLocaleTimeString();

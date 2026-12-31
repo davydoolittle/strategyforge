@@ -1005,7 +1005,7 @@ Those stay human-queued actions under declared budgets.
     - data_required and whether we have it;
     - a one-line grade.
   - **Spend:** `--max-budget-usd`, default $2, with the spend logged in `research_scout`. It never sets a status beyond proposed.
-- [ ] **P20.4 Research panel:**
+- [x] *(2026-12-31: `/api/research` and the Research queue panel. Titles from outside sources are masked for buy/sell-a-ticker wording. Needs a web restart.)* **P20.4 Research panel:**
   - the queue with statuses;
   - hypotheses tested to date by edge class, each with its E[max SR] multiple;
   - the last 10 FINDINGS one-liners;

@@ -143,5 +143,27 @@ class TestLiveFile(unittest.TestCase):
         self.assertEqual(max(it["bonferroni_family_size"] for it in vwap), 570)
 
 
+
+class TestPanel(unittest.TestCase):
+    def test_panel(self):
+        c = sqlite3.connect(":memory:")
+        self.assertIn("missing", R.panel(c))
+        d = doc(item("B1", status="done", family="f", tests=40, bonferroni_family_size=40, edge_class="calendar"),
+                item("B2", status="gate_passed", family="g", tests=3, bonferroni_family_size=3, edge_class="event",
+                     title="Buy SPY after a filing"))
+        R.sync(c, d, FIND, log=lambda *a: None)
+        p = R.panel(c)
+        self.assertEqual(p["footer"], "The runner tests declared hypotheses; it never searches parameters or edits strategies.")
+        cls = {x["edge_class"]: x for x in p["classes"]}
+        self.assertEqual(cls["calendar"]["tested"], 40)
+        self.assertEqual(cls["event"]["tested"], 3)
+        self.assertAlmostEqual(cls["calendar"]["ceiling_sigma"], round(R.ceiling_multiple(40), 2))
+        self.assertIsNone(cls["trend"]["ceiling_sigma"])
+        self.assertEqual([x["id"] for x in p["gate_passed"]], ["B2"])
+        self.assertEqual([f["ref"] for f in p["findings"]], ["F2", "F1"])
+        self.assertEqual(p["queue"][1]["title"], "[trade wording removed] after a filing")
+        self.assertIsNone(R.TRADE_CALL.search(str(p)))
+
+
 if __name__ == "__main__":
     unittest.main()

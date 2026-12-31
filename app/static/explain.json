@@ -916,5 +916,11 @@
   "traditional_reading": "Above 60% healthy, 40-60% mixed, below 40% weak. Under 20% is a washout: such readings have marked lows (2009-03, 2020-03, 2022-10) as well as declines. 'Narrow rally': the index near its high while fewer than half the stocks are in uptrends.",
   "what_the_record_shows": "Breadth turns before the index's own 50/200-day cross, because stocks slip below their averages one by one while the giants hold the index up; the cross needs months of index weakness. Record below (F35); starts 2016-10, survivor-biased.",
   "source": "app/crash_risk.py (breadth_sp100; the tracker's Alpaca daily bars for today's S&P 100 members)"
+ },
+ "panel_research": {
+  "what_it_is": "The research queue: every idea in docs/backlog.yaml with its status, how many hypotheses have been tested in each edge class, and the last ten findings. A nightly job runs at most one declared event study; a weekly scout adds proposals that wait for a person.",
+  "traditional_reading": "n/a",
+  "how_to_read_this_panel": "The E[max SR] column is the best Sharpe you would expect from that many tries of pure noise, in units of the trials' spread. It is why more tests need a higher bar. A gate-passed item waits for the owner; nothing is built automatically.",
+  "source": "app/research_queue.py, app/research_runner.py, app/scout.py (V2_PROMPT 8p; research_* tables in forge.db)"
  }
 }

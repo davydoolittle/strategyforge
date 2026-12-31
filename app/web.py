@@ -100,6 +100,7 @@ BRIDGE_CACHE, BRIDGE_LOCK = {}, threading.Lock()
 import crash_risk as CR
 import autopsy as AU
 import playbox as PB
+import research_queue as RQ
 import list_journeys as LJ
 import windows as W
 
@@ -699,6 +700,7 @@ ROUTES = [
     (re.compile(r"^/api/screen$"), lambda c, m, qs, db: screen_json(db)),
     (re.compile(r"^/api/status$"), lambda c, m, qs, db: status_strip(c)),
     (re.compile(r"^/api/playbox$"), lambda c, m, qs, db: PB.panel(c)),
+    (re.compile(r"^/api/research$"), lambda c, m, qs, db: RQ.panel(c)),
     (re.compile(r"^/api/journeys$"), lambda c, m, qs, db: journeys_panel(c, qs)),
     (re.compile(r"^/api/candles/(\d+)$"), lambda c, m, qs, db: candles_panel(c, int(m.group(1)), qs)),
 ]

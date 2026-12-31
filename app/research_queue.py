@@ -65,6 +65,13 @@ FIELDS = ("id", "title", "source", "edge_class", "kind", "data_required", "statu
 LISTS = ("data_required", "declared_hypotheses", "horizons", "instruments", "result_findings_ref")
 DATA_SPEC = re.compile(r"^(forge|stocks)\.([a-z_][a-z0-9_]*)(?:\[pair=([A-Z0-9-]+)\])?$")
 FOOTER = "The runner tests declared hypotheses; it never searches parameters or edits strategies."
+# the dashboard rule (tests/test_market_context.py): no shown text may say buy or sell followed by a ticker.
+# Titles can come from outside sources (the scout), so the panel masks any such phrase.
+TRADE_CALL = re.compile(r"\b(?i:buy|buys|buying|bought|sell|sells|selling|sold)\s+(?:(?i:the)\s+)?\$?[A-Z]{1,5}\b")
+
+
+def masked(text):
+    return TRADE_CALL.sub("[trade wording removed]", text or "")
 
 HEADER = """# docs/backlog.yaml: the research queue (V2_PROMPT 8p, P20.1). Source of truth;
 # docs/RESEARCH_BACKLOG.md is generated from it: python app/research_queue.py --render
@@ -289,6 +296,8 @@ def panel(conn):
                    "evaluator", "queued_on"), r))
          for r in conn.execute("SELECT id, title, edge_class, kind, status, tests, family, family_size, findings_ref,"
                                " evaluator, queued_on FROM research_queue ORDER BY pos")]
+    for x in q:
+        x["title"] = masked(x["title"])
     by = {e: 0 for e in EDGE_CLASSES}
     for e, n in conn.execute("SELECT edge_class, SUM(n_tests) FROM research_trials GROUP BY edge_class"):
         by[e] = n or 0
@@ -304,7 +313,7 @@ def panel(conn):
         "queue": q,
         "classes": classes,
         "tested_total": sum(by.values()),
-        "findings": [{"ref": r, "line": ln} for r, ln in
+        "findings": [{"ref": r, "line": masked(ln)} for r, ln in
                      conn.execute("SELECT ref, line FROM research_findings ORDER BY pos LIMIT 10")],
         "gate_passed": [x for x in q if x["status"] == "gate_passed"],
         "runs": runs,
