@@ -6,6 +6,91 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F38. Historical POC stack on Nasdaq 5m (P18.9): 0 of 54 pass; touches of past POCs are followed by the drift
+
+*(2026-12-31, the owner's request after F37. Declared in RESEARCH_BACKLOG B21 before computing. `poc_stack_nasdaq.py --run`; tables `poc_tests_nasdaq_stack` and `poc_stack_events_nasdaq`.)*
+
+**What was tested.**
+- **Data:** QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN, 5-minute SIP bars, regular hours, 2016-2026.
+- **Rules:** B19's POC-stack rules, unchanged in bars.
+  - Ranges stay inside a session.
+  - The 12-POC level set carries across sessions.
+  - Outcomes past the close are dropped.
+- **Touches:** 85,725 in all, 13,549-15,441 per symbol, about three quarters of them on POCs older than 96 bars.
+- **Measure:** outcomes are the excess over each symbol's signed drift.
+- **Pass bar:** p < 0.05 / 534, counting the whole family.
+
+**Result.** 0 of 54 pass.
+- **Smallest p:** QQQ H11a at +8 bars, p 0.029 (+0.95 bp). That is about 305 times the bar.
+- **Chance check:** 3 of 54 tests are under p = 0.05, about the 2.7 that chance gives.
+- **H11a (older POCs continue):** 11 of 18 rows are positive.
+- **H12 (high-volume > low-volume):** 9 of 18 rows are positive.
+- **H11b (older vs latest):** nothing near the bar.
+- **Effect sizes:** a few basis points either way, below the cost of a round trip in these names.
+
+**What it means.** Across crypto (F36), daily ETFs (F37) and now Nasdaq's ETF and five largest stocks, a touch of a past consolidation's POC is followed by about the normal drift. Neither the level's age nor its range volume helps.
+
+**Consequence.**
+- No proposal is earned.
+- The VWAP/POC family closes at 534 tests with no pass. Reopening it needs a written case and a new registration, with all 534 counted.
+
+| hyp | symbol | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H11a | AAPL | 4 | 6770 | – | -0.06 | – | -0.146 | 0.558 | fail |
+| H11a | AAPL | 8 | 4879 | – | +0.57 | – | +0.871 | 0.192 | fail |
+| H11a | AAPL | 16 | 3152 | – | -0.80 | – | -0.739 | 0.77 | fail |
+| H11a | AMZN | 4 | 7157 | – | +0.01 | – | +0.023 | 0.491 | fail |
+| H11a | AMZN | 8 | 5153 | – | -0.86 | – | -1.150 | 0.875 | fail |
+| H11a | AMZN | 16 | 3400 | – | -1.82 | – | -1.470 | 0.929 | fail |
+| H11a | GOOGL | 4 | 7878 | – | +0.40 | – | +1.008 | 0.157 | fail |
+| H11a | GOOGL | 8 | 5592 | – | +0.77 | – | +1.204 | 0.114 | fail |
+| H11a | GOOGL | 16 | 3587 | – | +0.14 | – | +0.127 | 0.45 | fail |
+| H11a | MSFT | 4 | 7627 | – | -0.03 | – | -0.067 | 0.527 | fail |
+| H11a | MSFT | 8 | 5490 | – | +0.42 | – | +0.693 | 0.244 | fail |
+| H11a | MSFT | 16 | 3533 | – | +0.97 | – | +0.939 | 0.174 | fail |
+| H11a | NVDA | 4 | 7226 | – | -0.62 | – | -0.887 | 0.812 | fail |
+| H11a | NVDA | 8 | 5191 | – | +0.73 | – | +0.664 | 0.253 | fail |
+| H11a | NVDA | 16 | 3377 | – | -0.51 | – | -0.270 | 0.607 | fail |
+| H11a | QQQ | 4 | 7241 | – | +0.34 | – | +1.129 | 0.13 | fail |
+| H11a | QQQ | 8 | 5183 | – | +0.95 | – | +1.903 | 0.0285 | fail |
+| H11a | QQQ | 16 | 3340 | – | +0.81 | – | +0.951 | 0.171 | fail |
+| H11b | AAPL | 4 | 6770 | 2611 | -0.06 | +0.93 | -1.363 | 0.173 | fail |
+| H11b | AAPL | 8 | 4879 | 1941 | +0.57 | +2.05 | -1.249 | 0.212 | fail |
+| H11b | AAPL | 16 | 3152 | 1322 | -0.80 | +1.98 | -1.418 | 0.156 | fail |
+| H11b | AMZN | 4 | 7157 | 2353 | +0.01 | -0.12 | +0.136 | 0.892 | fail |
+| H11b | AMZN | 8 | 5153 | 1814 | -0.86 | -0.45 | -0.289 | 0.772 | fail |
+| H11b | AMZN | 16 | 3400 | 1228 | -1.82 | +0.76 | -1.085 | 0.278 | fail |
+| H11b | GOOGL | 4 | 7878 | 2467 | +0.40 | -0.00 | +0.502 | 0.615 | fail |
+| H11b | GOOGL | 8 | 5592 | 1838 | +0.77 | -0.72 | +1.144 | 0.253 | fail |
+| H11b | GOOGL | 16 | 3587 | 1237 | +0.14 | -0.02 | +0.077 | 0.938 | fail |
+| H11b | MSFT | 4 | 7627 | 2586 | -0.03 | +0.58 | -0.741 | 0.459 | fail |
+| H11b | MSFT | 8 | 5490 | 1931 | +0.42 | +0.95 | -0.461 | 0.645 | fail |
+| H11b | MSFT | 16 | 3533 | 1291 | +0.97 | +2.21 | -0.651 | 0.515 | fail |
+| H11b | NVDA | 4 | 7226 | 2473 | -0.62 | -0.66 | +0.036 | 0.971 | fail |
+| H11b | NVDA | 8 | 5191 | 1844 | +0.73 | -3.21 | +1.926 | 0.0541 | fail |
+| H11b | NVDA | 16 | 3377 | 1217 | -0.51 | -0.93 | +0.122 | 0.903 | fail |
+| H11b | QQQ | 4 | 7241 | 2453 | +0.34 | -0.78 | +1.915 | 0.0556 | fail |
+| H11b | QQQ | 8 | 5183 | 1834 | +0.95 | -0.41 | +1.429 | 0.153 | fail |
+| H11b | QQQ | 16 | 3340 | 1209 | +0.81 | -1.28 | +1.294 | 0.196 | fail |
+| H12 | AAPL | 4 | 4787 | 4464 | +0.07 | +0.46 | -0.569 | 0.715 | fail |
+| H12 | AAPL | 8 | 3494 | 3206 | +1.31 | +0.74 | +0.510 | 0.305 | fail |
+| H12 | AAPL | 16 | 2311 | 2056 | -0.57 | +0.19 | -0.412 | 0.66 | fail |
+| H12 | AMZN | 4 | 4728 | 4629 | +0.31 | -0.46 | +0.947 | 0.172 | fail |
+| H12 | AMZN | 8 | 3468 | 3335 | -0.59 | -1.39 | +0.622 | 0.267 | fail |
+| H12 | AMZN | 16 | 2311 | 2169 | -0.20 | -2.57 | +1.094 | 0.137 | fail |
+| H12 | GOOGL | 4 | 5180 | 5056 | -0.37 | +1.27 | -2.319 | 0.99 | fail |
+| H12 | GOOGL | 8 | 3737 | 3584 | -0.14 | +0.96 | -0.985 | 0.838 | fail |
+| H12 | GOOGL | 16 | 2459 | 2267 | -0.03 | +0.24 | -0.143 | 0.557 | fail |
+| H12 | MSFT | 4 | 4962 | 5079 | -0.04 | +0.23 | -0.388 | 0.651 | fail |
+| H12 | MSFT | 8 | 3607 | 3657 | +0.39 | +0.23 | +0.152 | 0.44 | fail |
+| H12 | MSFT | 16 | 2375 | 2312 | +2.43 | -0.77 | +1.809 | 0.0352 | fail |
+| H12 | NVDA | 4 | 4974 | 4574 | +0.20 | -1.31 | +1.274 | 0.101 | fail |
+| H12 | NVDA | 8 | 3605 | 3304 | +0.03 | -0.26 | +0.159 | 0.437 | fail |
+| H12 | NVDA | 16 | 2391 | 2097 | +2.55 | -3.07 | +1.769 | 0.0385 | fail |
+| H12 | QQQ | 4 | 4742 | 4598 | -0.04 | +0.24 | -0.523 | 0.7 | fail |
+| H12 | QQQ | 8 | 3469 | 3274 | +0.57 | +0.75 | -0.209 | 0.583 | fail |
+| H12 | QQQ | 16 | 2245 | 2104 | -0.01 | +0.93 | -0.629 | 0.735 | fail |
+
 ## F37. Historical POC stack on daily ETFs (P18.8): 0 of 90 pass; older POCs lean slightly positive, but nothing comes near the bar
 
 *(2026-12-31, the owner's request after F36: "run it on nasdaq and others". The owner chose the ten ETFs, daily; QQQ is among them. Declared in RESEARCH_BACKLOG B20 before computing. `poc_stack_etf.py --run`; tables `poc_tests_etf` and `poc_stack_events_etf`.)*

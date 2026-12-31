@@ -80,5 +80,22 @@ class TestEtfDaily(unittest.TestCase):
         self.assertEqual(len(E.ETFS), 10)
 
 
+
+class TestNasdaq(unittest.TestCase):
+    def test_alpha_symbols_and_session_break(self):
+        import poc_stack_nasdaq as Q
+        import poc_events as P
+        import vwap_nasdaq as N
+        self.assertAlmostEqual(Q.ALPHA, 0.05 / 534)
+        self.assertEqual(Q.SYMBOLS, ("QQQ", "AAPL", "GOOGL", "MSFT", "NVDA", "AMZN"))
+        with N.five_minute_bars():                             # a range never spans the overnight gap
+            n = 40
+            ts = [k * 300 for k in range(20)] + [20 * 300 + 63000 + k * 300 for k in range(20)]
+            h, l = [101.0] * n, [100.0] * n
+            L = P.range_lengths(ts, h, l, [10.0] * n, [5.0] * n)
+            self.assertEqual(L[19], 20)
+            self.assertEqual(L[39], 20)                        # restarts after the gap, not 40
+
+
 if __name__ == "__main__":
     unittest.main()
