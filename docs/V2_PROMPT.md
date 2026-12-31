@@ -911,7 +911,7 @@ list rule.
 - [x] *(2026-12-30: 0 of 216 pass; QQQ's H1 fails in both sets; the VWAP family closes at 300 tests. FINDINGS F30.)* **P18.4 Nasdaq** (owner's request after F29, declared in RESEARCH_BACKLOG B14 before fetching):
   - 5m SIP bars for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN, 2016-2026, into stocks.db `eq_bars_5m` (§10.9).
   - Both event sets, 216 tests, Bonferroni over 300. FINDINGS F30.
-- [ ] **P18.5 POC anchor** (owner's amendment to P18.2, declared in RESEARCH_BACKLOG B16 before computing):
+- [x] *(2026-12-31: 0 of 18 pass; H8 fails on both pairs; the family closes at 318 tests. FINDINGS F31.)* **P18.5 POC anchor** (owner's amendment to P18.2, declared in RESEARCH_BACKLOG B16 before computing):
   - A fixed-range volume profile over the latest mechanical consolidation; the first return to its POC after a held breakout.
   - H8-H10, 18 tests, Bonferroni over 318. FINDINGS F31.
   - If H8 passes on both pairs, P18.3 uses the POC anchor only.

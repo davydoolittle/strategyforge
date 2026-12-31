@@ -6,6 +6,64 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F31. POC retest after a consolidation breakout (P18.5, the owner's second anchor): 0 of 18 pass; H8 fails on both pairs, and the retests do worse than the breakout itself
+
+*(2026-12-31, the owner's amendment to P18.2. Declared in RESEARCH_BACKLOG B16 before computing. `poc_events.py --run`; tables `poc_events` and `poc_tests`.)*
+
+**What was tested.**
+- **Data:** 15m BTC-USD and ETH-USD, 2025-01-01 to 2026-12-29.
+- **Range:** a mechanical consolidation, the longest window of 16 bars or more ending within the last 96 bars, with ADX(14) < 20 on every bar and a width under 3 ATR.
+- **Profile:** a fixed-range volume profile in 20 bps bins, giving the POC and a 70 % value area.
+- **Breakout:** 2 closes at least 1 ATR beyond the range's edge.
+- **Event:** the first return to within 0.15 ATR of the POC, and later returns after a re-arm.
+- **Pass bar:** p < 0.05 / 318, counting every VWAP-family test.
+
+**Events.**
+- BTC: 505 retests (297 first). ETH: 464 retests (257 first).
+- Ranges averaged 21.5 bars. Breakout impulses averaged 3.9 ATR on BTC and 4.3 ATR on ETH.
+- Price closed back through the POC within 4 hours after about 80 % of retests: "POC held" was 20-21 %.
+
+**Result.** 0 of 18 pass.
+- **H8 (POC retest > the breakout's own continuation):** the sign is wrong at every horizon on both pairs.
+  - BTC: retests −2.5 / −4.2 / −5.6 bp at +4 / +8 / +16 bars, against +0.4 / +0.6 / +0.3 bp for setup bars.
+  - ETH: −6.3 / −11.8 / −4.8 bp, against about 0.
+  - One-sided p values are 0.70-0.96.
+- **H9 (POC retest vs VWAP touch, two-sided):** the smallest p is 0.032 (ETH at +8 bars), and the POC retests come out *worse*. That is 200 times the bar.
+- **H10 (first retest > later ones):** p is 0.27-0.65, with mixed signs.
+
+**What it means.** In these two years, a return to the breakout range's POC tends to precede failure of the breakout, not continuation. The effect is small and not significant. The volume-profile anchor shows no edge, and neither did VWAP (F28-F30).
+
+**Consequence.**
+- The P18.3 gate is not met for either anchor, so no strategy family is built.
+- The VWAP family, now including the POC anchor, closes at 318 tests with no pass.
+- Reopening it needs a written case in DECISION_LOG and a new registration, with all 318 counted.
+
+**Notes.**
+- **Hand check:** two events were recomputed independently and match. The checks covered the range rules, the breakout closes, the POC (re-estimated by sampling each bar's volume at 400 points), the zone and the return.
+- **Setups:** a setup lives up to 96 bars and blocks new breakouts while it is active. Setups were active on about 46 % of bars.
+- **My readings in B16:** H8's baseline is the setup's own bars, H1's construction. H9 compares against the pooled B12 VWAP events.
+
+| hyp | pair | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H8 | BTC | 4 | 488 | 32896 | -2.51 | +0.42 | -1.164 | 0.878 | fail |
+| H8 | BTC | 8 | 439 | 32892 | -4.18 | +0.60 | -1.230 | 0.891 | fail |
+| H8 | BTC | 16 | 372 | 32884 | -5.57 | +0.32 | -0.963 | 0.832 | fail |
+| H8 | ETH | 4 | 443 | 31697 | -6.26 | -0.15 | -1.793 | 0.963 | fail |
+| H8 | ETH | 8 | 397 | 31697 | -11.83 | -0.33 | -1.762 | 0.961 | fail |
+| H8 | ETH | 16 | 347 | 31694 | -4.79 | -0.03 | -0.521 | 0.699 | fail |
+| H9 | BTC | 4 | 488 | 3395 | -2.51 | +0.21 | -1.041 | 0.298 | fail |
+| H9 | BTC | 8 | 439 | 2752 | -4.18 | +1.20 | -1.358 | 0.175 | fail |
+| H9 | BTC | 16 | 372 | 2087 | -5.57 | +1.90 | -1.222 | 0.222 | fail |
+| H9 | ETH | 4 | 443 | 3495 | -6.26 | +0.88 | -2.016 | 0.0443 | fail |
+| H9 | ETH | 8 | 397 | 2825 | -11.83 | +2.34 | -2.146 | 0.0324 | fail |
+| H9 | ETH | 16 | 347 | 2074 | -4.79 | +1.66 | -0.710 | 0.478 | fail |
+| H10 | BTC | 4 | 297 | 191 | -2.64 | -2.31 | -0.068 | 0.527 | fail |
+| H10 | BTC | 8 | 294 | 145 | -5.19 | -2.15 | -0.390 | 0.652 | fail |
+| H10 | BTC | 16 | 288 | 84 | -4.91 | -7.83 | +0.197 | 0.422 | fail |
+| H10 | ETH | 4 | 256 | 187 | -5.24 | -7.66 | +0.359 | 0.36 | fail |
+| H10 | ETH | 8 | 253 | 144 | -12.19 | -11.19 | -0.078 | 0.531 | fail |
+| H10 | ETH | 16 | 244 | 103 | -1.77 | -11.95 | +0.616 | 0.269 | fail |
+
 ## F30. VWAP bounce on Nasdaq (QQQ and the 5 largest Nasdaq stocks, 5-minute bars, 2016-2026): 0 of 216 pass; QQQ's H1 fails in both event sets
 
 *(2026-12-30, P18.4, the owner's request after F29. Declared in RESEARCH_BACKLOG B14 before any bar was fetched. Bars: `eq_bars_5m` in stocks.db; code: `vwap_nasdaq.py`, which reuses `vwap_events.py`; table `vwap_tests_nasdaq`.)*
