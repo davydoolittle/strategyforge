@@ -30,6 +30,7 @@ closed family's trials keep counting.
 | B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F32): 0 of 54 pass; family closed at 372 tests | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
 | B19 | Historical POC stack: the last 12 completed consolidations' POCs as a level set on 15m BTC-USD and ETH-USD (owner's amendment; below) | done 2026-12-31 (F36): 0 of 18 pass; family closed at 390 tests | Reopens the VWAP/POC family (closed at 372, F32). Bonferroni over 390. |
 | B20 | B19's POC stack on the ten research ETFs, daily bars (owner's request after F36; below) | done 2026-12-31 (F37): 0 of 90 pass; family closed at 480 tests | Reopens the VWAP/POC family (closed at 390, F36). Bonferroni over 480. |
+| B21 | B19's POC stack on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | registered 2026-12-31 (V2_PROMPT 8n, P18.9), run once | Owner's request after F37. Reopens the family (closed at 480). Bonferroni over 534. Stocks survivor-biased, as in B14. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
@@ -302,6 +303,28 @@ Consecutive trading days count as contiguous: weekends and holidays are not gaps
 **Pass bar:** Bonferroni over the family, 390 + 90 = 480: p < 0.05 / 480 = 0.000104. H11a and H12 must also have the stated sign; H11b is two-sided.
 
 **Reporting:** FINDINGS F37, the full table, whatever it shows. Table `poc_tests_etf`; events in `poc_stack_events_etf`.
+
+## B21. Historical POC stack on Nasdaq 5m: declared 2026-12-31, before computing
+
+**Data:** B14's bars as stored:
+- stocks.db `eq_bars_5m` for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN;
+- 5-minute SIP bars, regular hours, split-adjusted;
+- event bars from 2016-01-04 to 2026-12-29.
+
+**Rules:** B19's, unchanged and counted in 5-minute bars. With these session readings (mine, declared now):
+- **Ranges** never span the overnight gap, because a range window breaks at a missing bar, as in B17.
+- **The 12-POC level set** carries across sessions: earlier days' levels are the point of a historical stack.
+- **Arming, touching and the previous close** use the bars in order, across the overnight gap.
+- **Age** is counted in bars, so "older" (more than 96 bars) is about 1.2 sessions or more.
+- **ATR(14) and ADX(14)** run continuously, as in B14.
+- **Outcomes** that would run past the close are dropped (the missing-bar rule).
+- **Drift** is each symbol's mean h-bar return over the window's bars, with the same rule.
+
+**Tests:** H11a, H11b and H12 x 3 horizons x 6 symbols = 54.
+
+**Pass bar:** Bonferroni over the family, 480 + 54 = 534: p < 0.05 / 534 = 0.0000936. H11a and H12 must also have the stated sign; H11b is two-sided.
+
+**Reporting:** FINDINGS F38, the full table, whatever it shows. Table `poc_tests_nasdaq_stack`; events in `poc_stack_events_nasdaq`.
 
 ## B18. Liquidity-sweep reversal (Phase 19): declared 2026-12-31, before computing
 
