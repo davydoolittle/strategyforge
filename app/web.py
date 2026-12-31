@@ -511,7 +511,7 @@ def next_due(spec, last_run):
         return last_run + iv + main.CANDLE_SETTLE_S
     if weekly is None:
         return last_run + iv
-    return main.last_weekly_slot(last_run, weekly) + 7 * 86400
+    return main.last_weekly_slot(last_run, weekly) + iv
 
 
 def jobs(conn, now=None):

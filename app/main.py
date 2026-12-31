@@ -76,7 +76,8 @@ AFTER_CANDLES = "after:candles"   # a job chained to the candle commit, never on
 
 # P4.5 research jobs: (name, schedule, command in app/, timeout s). A schedule
 # is an interval ('1h', '7d': due that long after the last start) or a weekly
-# UTC time ('mon@06:00': due once per slot, at once if a slot was missed).
+# UTC time ('mon@06:00': due once per slot, at once if a slot was missed),
+# or a daily one ('daily@02:00', the same rule each day).
 # This list is the source of truth for interval and command; the jobs table
 # mirrors it and keeps last_run plus an `enabled` switch you may set to 0 by
 # hand (it survives restarts).
@@ -122,6 +123,11 @@ JOB_SPECS = [
     # marks forward, applies the fixed purge rule, runs 300 trials (~1 min)
     # and freezes one version; the daily pass marks every live version.
     ("playbox", "sun@20:00", "playbox.py --round", 1800),
+    # Phase 20 (V2_PROMPT 8p): the research runner. At most one queued event
+    # study a night, with a reviewed evaluator and its data present. It writes
+    # only research_* tables through a fenced connection, never builds a family,
+    # searches parameters or edits a strategy (research_runner.py).
+    ("research", "daily@02:00", "research_runner.py --night", 3 * 3600),
     ("playbox_forward", "1d", "playbox.py --forward", 1800),
     # P17.3 list journeys: keep the ETF ranking, score new closes as of then,
     # rebuild stints, run-ups and base rates. Own lj_* tables only.
@@ -406,12 +412,13 @@ WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
 def parse_weekly(spec: str):
-    """'mon@06:00' -> (0, 6, 0): weekday (Monday = 0), hour, minute, UTC."""
+    """'mon@06:00' -> (0, 6, 0): weekday (Monday = 0), hour, minute, UTC.
+    'daily@02:00' -> (None, 2, 0): every day at that time."""
     day, _, hm = spec.partition("@")
     h, _, m = hm.partition(":")
-    if day not in WEEKDAYS or not (h.isdigit() and m.isdigit()) or int(h) > 23 or int(m) > 59:
-        raise ValueError(f"bad weekly schedule {spec!r}: use e.g. mon@06:00 (UTC)")
-    return WEEKDAYS.index(day), int(h), int(m)
+    if day not in WEEKDAYS + ["daily"] or not (h.isdigit() and m.isdigit()) or int(h) > 23 or int(m) > 59:
+        raise ValueError(f"bad weekly schedule {spec!r}: use e.g. mon@06:00 or daily@02:00 (UTC)")
+    return (None if day == "daily" else WEEKDAYS.index(day)), int(h), int(m)
 
 
 def parse_schedule(spec: str):
@@ -422,7 +429,8 @@ def parse_schedule(spec: str):
     if spec == AFTER_CANDLES:
         return CANDLE_INTERVAL_S, AFTER_CANDLES
     if "@" in spec:
-        return 7 * 86400, parse_weekly(spec)
+        w = parse_weekly(spec)
+        return (86400 if w[0] is None else 7 * 86400), w
     return parse_interval(spec), None
 
 
@@ -430,6 +438,8 @@ def last_weekly_slot(now: float, weekly) -> float:
     """Unix ts of the latest weekday hh:mm UTC at or before now."""
     wd, h, m = weekly
     t = datetime.fromtimestamp(now, timezone.utc).replace(hour=h, minute=m, second=0, microsecond=0)
+    if wd is None:                                   # daily@hh:mm
+        return (t - timedelta(days=1) if t.timestamp() > now else t).timestamp()
     t -= timedelta(days=(t.weekday() - wd) % 7)
     if t.timestamp() > now:
         t -= timedelta(days=7)

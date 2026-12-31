@@ -985,7 +985,7 @@ Those stay human-queued actions under declared budgets.
     - parked: an idea that is not queued; it holds the old "deferred" and "not registered" rows;
     - failed: an evaluator crashed, and the item is never retried.
   - **Freezing:** once an item has run, its declaration fields are hashed into the record. `--sync` refuses any later edit to them; a changed hypothesis is a new item.
-- [ ] **P20.2 Nightly runner** (`research_runner.py`, collector job `research` at daily 02:00 UTC). Each night it:
+- [x] *(2026-12-31: `research_runner.py`, `research_evaluators.py` (empty registry: no queued item has an evaluator yet), collector job `research` daily@02:00. The fence is tested against strategies, candidates and the optimizer, paper, signal and playbox tables. Needs a collector rebuild.)* **P20.2 Nightly runner** (`research_runner.py`, collector job `research` at daily 02:00 UTC). Each night it:
   - takes the oldest queued event study whose evaluator is registered in `research_evaluators.py` and whose data_required exists;
   - freezes its hash and runs the evaluator on a read-only connection;
   - writes the run, a FINDINGS draft (numbered at `--sync`) and a `research_trials` row through a fenced connection that can write only `research_*` tables.
