@@ -182,6 +182,22 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
                  if inst else 0.0)
     comm = (inst["commission_pct"] if inst else cfg["commission_pct"]) / 100.0
     trailing = cfg.get("use_trailing", False)
+
+    # cfg["swing_stop"] (P19.0, default none): {"n": 20, "buffer_atr": 0.5}. The stop sits
+    # buffer_atr x ATR beyond the extreme of the n bars up to and including the signal bar,
+    # never closer to the fill than buffer_atr x ATR. Target and sizing follow the new distance.
+    swing = cfg.get("swing_stop")
+    if swing and set(swing) != {"n", "buffer_atr"}:
+        raise ValueError(f"swing_stop needs exactly 'n' and 'buffer_atr': {swing!r}")
+
+    def swing_dist(kind, entry_px, pend):
+        j, a = pend["sig_i"], pend["atr"]
+        lo_j = max(0, j - swing["n"] + 1)
+        if kind == "long":
+            d = entry_px - (min(l[lo_j:j + 1]) - swing["buffer_atr"] * a)
+        else:
+            d = (max(h[lo_j:j + 1]) + swing["buffer_atr"] * a) - entry_px
+        return max(d, swing["buffer_atr"] * a)
     trail_atr = cfg.get("trail_atr", 0.0)
 
     equity = cfg["initial_capital"]
@@ -269,6 +285,8 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
                 kind = pending["action"]
                 entry_px = o[i] + slip_at(o[i]) if kind == "long" else o[i] - slip_at(o[i])
                 stop_dist = pending["atr"] * cfg["stop_atr"]
+                if swing:
+                    stop_dist = swing_dist(kind, entry_px, pending)
                 risk_amt = equity * cfg["risk_pct"] / 100.0
                 qty = risk_amt / max(stop_dist, tick) if cfg["use_risk_sizing"] else equity / entry_px
                 if inst:
@@ -332,11 +350,11 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
         delay = cfg.get("fill_delay_bars", 0)
         if long_sig and (pos is None or pos["dir"] == "short"):
             pending = {"action": "long", "atr": atr_v[i], "flip": pos is not None,
-                       "signal_ts": ts[i], "wait": delay}
+                       "signal_ts": ts[i], "sig_i": i, "wait": delay}
             entries.append({"ts": ts[i], "side": "long", "close": c[i]})
         elif short_sig and (pos is None or pos["dir"] == "long"):
             pending = {"action": "short", "atr": atr_v[i], "flip": pos is not None,
-                       "signal_ts": ts[i], "wait": delay}
+                       "signal_ts": ts[i], "sig_i": i, "wait": delay}
             entries.append({"ts": ts[i], "side": "short", "close": c[i]})
 
     # still open at the last bar: marked at its close as if closed at market

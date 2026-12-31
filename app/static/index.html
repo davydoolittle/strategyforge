@@ -1006,6 +1006,23 @@ async function loadAutopsy() {
               el("div", { class: "scroll" }, t));
   }));
   $("autopsy-foot").textContent = d.note;
+  // P19.0 sweep diagnostic (FINDINGS F33): stored rows, descriptive only
+  if (d.sweep && d.sweep.rows.length) {
+    const t = el("table", {}, el("thead"), el("tbody"));
+    const pct = (x) => (x == null ? "–" : `${Math.round(100 * x)}%`);
+    const pair = (a, b, f) => `${f(a)} → ${f(b)}`;
+    fillTable(t, [
+      ["strategy", (r) => r.strategy, true], ["window", (r) => r.window, true], ["stop-outs", (r) => r.stops],
+      ["no break", (r) => r.kinds.no_break], ["sweep", (r) => r.kinds.sweep], ["deep wick", (r) => r.kinds.deep_wick],
+      ["body close", (r) => r.kinds.body_close], ["sweep share", (r) => pct(r.sweep_share), true],
+      ["back to entry 1× / 2× / 4×", (r) => `${pct(r.back["1"])} / ${pct(r.back["2"])} / ${pct(r.back["4"])}`, true],
+      ["trades → variant", (r) => pair(r.base.n, r.variant.n, (x) => x), true],
+      ["net → variant", (r) => pair(r.base.net, r.variant.net, (x) => fmt(x, 0)), true],
+      ["SR/trade → variant", (r) => pair(r.base.sr, r.variant.sr, (x) => (x == null ? "–" : fmt(x, 3))), true],
+    ], d.sweep.rows, "not computed yet");
+    $("autopsy").append(el("div", {}, el("h3", {}, "Stop-out sweeps ", el("small", { class: "muted" }, "P19.0 · variant: stop 0.5 ATR beyond the 20-bar swing")),
+      el("div", { class: "scroll" }, t), el("div", { class: "muted" }, d.sweep.note)));
+  }
 }
 
 // ---- P7.11 crash-risk panel (context only) ----

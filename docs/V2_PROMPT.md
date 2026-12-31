@@ -928,7 +928,7 @@ list rule.
 
 Queued after Phase 18. P19.0 runs now. P19.1 and later run only after P18.3 is written (it is: gate not met), and only on the owner's go.
 
-- [ ] **P19.0 Sweep diagnostic on existing trades** (RESEARCH_BACKLOG B18, declared before computing):
+- [x] *(2026-12-31: 11 of 207 stop-outs were sweeps; the variant makes IS worse for both; trials #7301 and #7302. FINDINGS F33.)* **P19.0 Sweep diagnostic on existing trades** (RESEARCH_BACKLOG B18, declared before computing):
   - **Scope:** every closed stop-out of #3214 and #4027, in the IS and OOS windows (engine, pinned windows) and the paper forward trades.
   - **Measures:**
     - whether price returned to the entry price within 1x, 2x and 4x the trade's holding time after the stop bar;

@@ -60,7 +60,8 @@ def rows_for(conn, name):
 
 
 def panel(conn):
-    return {"note": NOTE, "strategies": [rows_for(conn, n) for n in STRATEGIES]}
+    import sweep_diag   # P19.0: the stored sweep diagnostic (FINDINGS F33), read-only
+    return {"note": NOTE, "strategies": [rows_for(conn, n) for n in STRATEGIES], "sweep": sweep_diag.panel(conn)}
 
 
 if __name__ == "__main__":

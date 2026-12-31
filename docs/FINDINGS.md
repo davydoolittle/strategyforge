@@ -6,6 +6,68 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F33. Sweep diagnostic on the stop-outs of #3214 and #4027 (P19.0): 11 of 207 stop-outs (5 %) were wick-through sweeps; the declared swing-stop variant makes IS worse for both
+
+*(2026-12-31, Phase 19's P19.0, the owner's spec. Declared in RESEARCH_BACKLOG B18 before computing. `sweep_diag.py --write --record`; tables `sweep_diag` and `sweep_stopouts`; shown on the forward-trade autopsy panel.)*
+
+**What was measured.**
+- **Trades:** every stop-out of #3214 (ETH 1h) and #4027 (BTC 1h) in their pinned IS and OOS windows, and in their paper forward trades. That is 207 stop-outs.
+- **Stop-bar type:** each stop bar was typed against the extreme of the 20 bars before it.
+- **Return to entry:** whether price came back to the entry price within 1, 2 and 4 times the trade's holding time.
+
+**Stop-outs.**
+- **Types across all 207:**
+  - no_break: 49. The fixed ATR stop sat inside the swing.
+  - sweep: 11, beyond the 20-bar extreme by less than 0.3 ATR and closing back inside.
+  - deep_wick: 40, beyond by 0.3 ATR or more and closing back inside.
+  - body_close: 107, a full-body close beyond.
+- **Most stop-outs are not sweeps:** about half are full-body closes through the level.
+- **Return to entry:** over the 202 historical stop-outs, price came back within 1x / 2x / 4x the holding time in 34% / 48% / 54% of cases.
+  - This is a description, not an edge. No comparison set was declared, and a random price path also revisits a nearby price often.
+
+**The declared variant** (one trial per strategy; candidates #7301 and #7302, filter_of the parents, `passed = 0`):
+- The stop sits 0.5 ATR beyond the 20-bar swing extreme, instead of the fixed ATR stop.
+- The variant's median stop distance was 4.9 ATR for #3214 (fixed: 2.31) and 5.7 ATR for #4027 (fixed: 3.2).
+- Wider stops mean longer holds and fewer trades.
+- **IS:** the variant turns both strategies' gains into losses.
+  - #3214: SR/trade +0.065 becomes -0.019 (net +1,279 becomes -415).
+  - #4027: SR/trade +0.160 becomes -0.035 (net +3,218 becomes -446).
+- **OOS:**
+  - #3214: SR/trade +0.213 becomes +0.321, on 36 trades instead of 50.
+  - #4027: SR/trade +0.243 becomes +0.248, but net falls from +1,929 to +928 on 21 trades instead of 43.
+- **Paper:** 5 and 2 trades, far too few to read.
+- Neither variant passes the optimizer's IS gates.
+- #3214's better OOS on the trial that fails IS is the pattern A2 and A1 exist to discount. It is not evidence.
+
+**What it means.**
+- These two strategies' stops are mostly hit by real moves through the level (body closes), not by brief sweeps.
+- Moving the stop beyond the swing does not rescue them: in-sample both get worse.
+- This P19.0 result does not count for or against P19.1's hypotheses, which test sweeps as entry events on all bars, not as stop-outs.
+
+**Consequence.**
+- The forward tests are unchanged: #3214, #4027 and #5833, with their parameters and clocks.
+- A2's N is now 901 for smrt_v41 ETH 1h and 301 for core BTC 1h.
+- Using the swing stop anywhere would need its own registration and the adversary.
+- P19.1 (the sweep event ledger) is queued for the owner's go.
+
+| strategy | window | stop-outs | no break | sweep | deep wick | body close | sweep share | back to entry 1x / 2x / 4x |
+|---|---|---|---|---|---|---|---|---|
+| smrt-v41-eth-3214 | IS | 80 | 23 | 5 | 13 | 39 | 6% | 32% / 46% / 56% |
+| smrt-v41-eth-3214 | OOS | 32 | 6 | 2 | 7 | 17 | 6% | 34% / 50% / 53% |
+| smrt-v41-eth-3214 | forward (paper) | 3 | 2 | 0 | 0 | 1 | 0% | 0% / 0% / 33% |
+| core-btc-4027 | IS | 66 | 12 | 3 | 16 | 35 | 5% | 36% / 48% / 53% |
+| core-btc-4027 | OOS | 24 | 5 | 1 | 4 | 14 | 4% | 29% / 46% / 54% |
+| core-btc-4027 | forward (paper) | 2 | 1 | 0 | 0 | 1 | 0% | 50% / 50% / 50% |
+
+| strategy | window | trades | stop-outs | net $ | PF | SR/trade | variant trades | variant stop-outs | variant net $ | variant PF | variant SR/trade |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| smrt-v41-eth-3214 | IS | 112 | 80 | +1279 | 1.15 | +0.065 | 91 | 60 | -415 | 0.94 | -0.019 |
+| smrt-v41-eth-3214 | OOS | 50 | 32 | +2308 | 1.62 | +0.213 | 36 | 16 | +2471 | 2.12 | +0.321 |
+| smrt-v41-eth-3214 | forward (paper) | 5 | 3 | +296 | 1.87 | +0.262 | 2 | 0 | +643 | – | +104.979 |
+| core-btc-4027 | IS | 108 | 66 | +3218 | 1.41 | +0.160 | 67 | 48 | -446 | 0.91 | -0.035 |
+| core-btc-4027 | OOS | 43 | 24 | +1929 | 1.64 | +0.243 | 21 | 12 | +928 | 1.68 | +0.248 |
+| core-btc-4027 | forward (paper) | 2 | 2 | -212 | 0.00 | -117.907 | 1 | 1 | -103 | 0.00 | – |
+
 ## F32. POC retest on Nasdaq (P18.6; QQQ and the 5 largest Nasdaq stocks, 5m SIP bars 2016-2026): 0 of 54 pass; QQQ's H8 fails
 
 *(2026-12-31, the owner's request after F31. Declared in RESEARCH_BACKLOG B17 before computing. `poc_nasdaq.py --run`, which uses poc_events.py's B16 rules in bars; table `poc_tests_nasdaq`.)*

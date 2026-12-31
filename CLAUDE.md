@@ -53,6 +53,7 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
 - **F30:** VWAP bounce on Nasdaq (QQQ + AAPL, GOOGL, MSFT, NVDA, AMZN; 5m SIP bars 2016-2026; both event sets, p < 0.05/300): 0 of 216 pass. The VWAP family is closed at 300 tests.
 - **F31:** POC retest after a consolidation breakout (P18.5, the owner's second anchor, 15m BTC/ETH, p < 0.05/318): 0 of 18 pass. Retests do worse than the breakout itself. The VWAP family, POC included, is closed at 318 tests.
 - **F32:** POC retest on Nasdaq (P18.6, QQQ + 5 largest, 5m SIP, p < 0.05/372): 0 of 54 pass. The family (VWAP + POC) is closed at 372 tests.
+- **F33:** Sweep diagnostic (P19.0): 11 of 207 stop-outs of #3214 / #4027 were wick-through sweeps; about half were full-body closes. The swing-stop variant (one trial each, #7301 / #7302) makes IS worse for both. No change to the forward tests.
 - **F20:** Pre-registered cross-sectional 12-1 momentum, 9 sector + 17 country ETFs, N = 1: FAIL (excess Sharpe -0.06, PSR 0.37). Same risk as equal weight, no selection skill. Closed; variants need their own registration.
 - **F23:** Seven stock factors on point-in-time S&P 500, 2017-2026: FAIL, 0 of 6 testable (best: unchanged 10-K, PSR 0.79 vs 0.99286); profitability not testable (58.6% data). Family closed.
 
@@ -90,4 +91,5 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
     - Descriptive only; `lj_*` tables.
     - Reconstructed history uses today's S&P 100 and ETF list, so it favours survivors.
 - Phase 18 (V2_PROMPT §8n, owner's spec 2026-12-30): `candles_15m` (BTC and ETH, Coinbase 15m, hourly top-up job), `vwap_events.py`. F28-F32: 372 tests (VWAP on crypto, crypto up days and Nasdaq 5m SIP in stocks.db `eq_bars_5m`; the POC anchor on crypto and Nasdaq, `poc_events.py`, `poc_nasdaq.py`). None passes; P18.3 is not built and the family is closed.
+- Phase 19 (V2_PROMPT §8o, owner's spec 2026-12-31): liquidity-sweep reversal. P19.0 is done (F33; `sweep_diag.py`, shown on the autopsy panel; engine cfg `swing_stop`). The P19.1 ledger and P19.2 gate are declared in RESEARCH_BACKLOG B18 and wait for the owner's go.
 - Failures are never deleted: every trial counts in A2's N.
