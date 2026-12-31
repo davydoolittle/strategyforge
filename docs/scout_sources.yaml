@@ -6,19 +6,76 @@ model: null
 academic:
   - name: "SSRN, Financial Economics Network: new papers"
     url: "https://www.ssrn.com/index.cfm/en/fen/"
-    domains: ["ssrn.com", "papers.ssrn.com"]
+    domains: ["ssrn.com", "www.ssrn.com", "papers.ssrn.com", "abstract.ssrn.com"]
   - name: "arXiv q-fin.TR (Trading and Market Microstructure), new submissions"
     url: "https://arxiv.org/list/q-fin.TR/new"
     domains: ["arxiv.org", "export.arxiv.org"]
-# The owner's whitelist, to be supplied. Each entry: name, url, domains.
-practitioner: []
+  - name: "Kenneth French Data Library: research and factor datasets"
+    url: "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
+    domains: ["mba.tuck.dartmouth.edu"]
+  - name: "Coin Metrics: cryptocurrency research"
+    url: "https://coinmetrics.io/"
+    domains: ["coinmetrics.io", "www.coinmetrics.io", "docs.coinmetrics.io"]
+# The owner's whitelist (2026-12-31). Each entry: name, url, domains.
+practitioner:
+  - name: "AQR Capital Management: Research and Insights"
+    url: "https://www.aqr.com/Insights/Research"
+    domains: ["aqr.com", "www.aqr.com"]
+  - name: "AQR Capital Management: Research Datasets"
+    url: "https://www.aqr.com/Insights/Datasets"
+    domains: ["aqr.com", "www.aqr.com"]
+  - name: "Research Affiliates: Research and Publications"
+    url: "https://www.researchaffiliates.com/"
+    domains: ["researchaffiliates.com", "www.researchaffiliates.com"]
+  - name: "Man Group: Man Institute insights"
+    url: "https://www.man.com/insights"
+    domains: ["man.com", "www.man.com"]
+  - name: "Alpha Architect: Research Blog"
+    url: "https://alphaarchitect.com/blog/"
+    domains: ["alphaarchitect.com", "www.alphaarchitect.com"]
+  - name: "Robeco: Investment Insights"
+    url: "https://www.robeco.com/en-int/insights"
+    domains: ["robeco.com", "www.robeco.com"]
+  - name: "Verdad Capital: Research Archive"
+    url: "https://verdadcap.com/archive"
+    domains: ["verdadcap.com", "www.verdadcap.com"]
+  - name: "Two Sigma: Insights"
+    url: "https://www.twosigma.com/insights/"
+    domains: ["twosigma.com", "www.twosigma.com"]
+  - name: "GMO: Research Library"
+    url: "https://www.gmo.com/americas/research-library/"
+    domains: ["gmo.com", "www.gmo.com"]
+  - name: "Quantified Strategies: Trading Strategy Research"
+    url: "https://www.quantifiedstrategies.com/"
+    domains: ["quantifiedstrategies.com", "www.quantifiedstrategies.com", "quantifiedstrategies.substack.com"]
+  - name: "Robot Wealth: Quantitative Trading Blog"
+    url: "https://robotwealth.com/blog/"
+    domains: ["robotwealth.com", "www.robotwealth.com"]
+  - name: "QuantStart: Research Articles"
+    url: "https://www.quantstart.com/articles/"
+    domains: ["quantstart.com", "www.quantstart.com"]
+  - name: "QuantInsti: Algorithmic Trading Blog"
+    url: "https://blog.quantinsti.com/"
+    domains: ["quantinsti.com", "www.quantinsti.com", "blog.quantinsti.com"]
+  - name: "Quantocracy: Quantitative Research Aggregator"
+    url: "https://quantocracy.com/"
+    domains: ["quantocracy.com", "www.quantocracy.com"]
+  - name: "Portfolio Optimizer: Quantitative Research Blog"
+    url: "https://portfoliooptimizer.io/blog/"
+    domains: ["portfoliooptimizer.io"]
+  - name: "QuantConnect: Quantitative Research Forum"
+    url: "https://www.quantconnect.com/forum/"
+    domains: ["quantconnect.com", "www.quantconnect.com"]
+  - name: "Alpha on the Edge: Research Archive"
+    url: "https://www.alphaontheedge.com/"
+    domains: ["alphaontheedge.com", "www.alphaontheedge.com"]
 # Never allowed, even if listed above: social media, video, chat, signal sellers.
 blocked_domains: ["youtube.com", "youtu.be", "tiktok.com", "instagram.com", "facebook.com", "x.com", "twitter.com", "reddit.com", "t.me", "discord.com", "discord.gg", "stocktwits.com", "tradingview.com", "patreon.com", "linkedin.com", "medium.com"]
 # What we hold, so the scout can say whether a proposal's data is on hand. Descriptive.
 data_on_hand:
   - "Coinbase 1h candles for BTC, ETH, SOL and XRP from 2021; 15m BTC and ETH"
   - "Daily bars for ten research ETFs (SPY, QQQ, IWM, EFA, EEM, TLT, IEF, GLD, DBC, UUP) from inception, and 26 sector and country ETFs"
-  - "5-minute consolidated (SIP) bars for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN, 2016-2026, regular hours"
+  - "5-minute consolidated (SIP) bars for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN, 2016 on, regular hours, topped up daily"
   - "Point-in-time S&P 500 membership 2016 on, daily bars for part of it, SEC 8-K filings and XBRL company facts"
   - "Macro context: FRED series, VIX, put/call, CAPE, Fear & Greed"
   - "No options, futures, order-book, tick, fundamentals-vendor or alternative data"
