@@ -28,6 +28,7 @@ closed family's trials keep counting.
 | B15 | Crypto cross-sectional momentum (from a Simple Trader reel, Jan 2023 screener example). Hypothesis: among liquid Coinbase USD pairs, the top decile by 1-month return outperforms the universe over the next 1-4 weeks (Liu & Tsyvinski). Optional filter, tested second: entry only on a retest of the broken 20-day high within 1.5%. | queued | Needs: daily bars for all Coinbase USD pairs, delisted ones included (survivorship risk; whether the products API exposes delisted status is still to be checked and noted here), a $ volume floor, a weekly-rebalance paper basket and a declared budget. Not to be built as a discretionary "horizontal line" strategy. The reel's 10%-risk sizing and affiliate funnel are recorded as the reason the source is not treated as evidence. |
 | B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | done 2026-12-31 (F31): 0 of 18 pass, gate not met; family closed at 318 tests | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
 | B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F32): 0 of 54 pass; family closed at 372 tests | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
+| B19 | Historical POC stack: the last 12 completed consolidations' POCs as a level set on 15m BTC-USD and ETH-USD (owner's amendment; below) | registered 2026-12-31 (V2_PROMPT 8n, P18.7), run once | Reopens the VWAP/POC family (closed at 372, F32). Bonferroni over 390. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
@@ -224,6 +225,58 @@ The owner asked for B16 on the Nasdaq bars after F31.
 **Gate:** as in B14. If QQQ's H8 passes, and at least 3 of the 5 stocks show H8 with the same sign, that earns a written registration proposal. It does not earn a build.
 
 **Reporting:** FINDINGS F32, whatever it shows. Table `poc_tests_nasdaq` in forge.db.
+
+## B19. Historical POC stack: declared 2026-12-31, before computing
+
+The owner's amendment to P18.2 (their P10.2), after F31 and F32. It is registered as P18.7 and runs on the B16 ledger's data and rules. Everything not listed here is as in B16.
+
+**Data:**
+- `candles_15m`, BTC-USD and ETH-USD;
+- event bars from 2025-01-01 00:00 to 2026-12-29 23:45 UTC;
+- consolidations from the first stored bar on.
+
+**Completed consolidations:**
+- A consolidation completes at bar e when B16's range rule gives a window of at least 16 bars ending at e (L[e] >= 16), and bar e+1 does not extend the same window (L[e+1] != L[e] + 1).
+- It is [e - L[e] + 1, e], kept only if it starts after the previous kept consolidation ended, so kept ranges never overlap.
+- For each kept range:
+  - its POC: B16's fixed-range profile, 20 bps bins;
+  - its range volume: the sum of the bars' volume;
+  - its end bar e.
+
+**Level set at bar t:** the POCs of the last 12 consolidations whose completion was known before t, that is e + 1 <= t - 1.
+
+**Event (a POC touch):**
+- **Arming:** for each stored POC P, separately. It arms once a close lies at least 1.0 ATR(14) from P, after the completion bar.
+- **Touch:** an armed P is touched at bar t when the bar comes within 0.15 ATR of P: low <= P + 0.15 ATR and high >= P - 0.15 ATR.
+- **Direction:** d = +1 if the previous close was above P (a support retest), -1 if below.
+- **After a touch:** that P disarms, and re-arms after a close at least 1 ATR away again.
+- **Several POCs touched on one bar:** one event, for the POC nearest the bar's close (ties to the latest).
+
+**Tags on each event:**
+- age = t - e, in bars since the POC's range ended;
+- recency rank in the set (1 = the latest consolidation);
+- volume rank in the set by range volume (1 = highest);
+- touch ordinal for that POC.
+
+**Outcomes:**
+- d x (close[t+h] / close[t] - 1) at h = 4, 8 and 16 bars. A horizon is dropped when a bar is missing.
+- Excess = outcome - d x mu_h, where mu_h is the pair's mean h-bar return over every bar in the window.
+
+**Tests** for each pair and horizon (3 x 3 x 2 = 18), events de-clustered by h bars, as in B12:
+
+| | Hypothesis | Test |
+|---|---|---|
+| H11a | Retests of older POCs (age > 96 bars) continue | One-sample t, one-sided, excess > 0 |
+| H11b | Older POC retests vs retests of the latest POC (recency rank 1) | Welch, two-sided |
+| H12 | Higher-volume POCs outperform lower-volume ones | Welch, one-sided: volume rank 1-6 against 7-12 |
+
+**Reading H11:** the owner's H11 ("older POCs continue as well as the latest") holds only if H11a passes and H11b does not. A non-pass of H11b is not evidence that the two are equal.
+
+**Pass bar:** Bonferroni over the whole family, 372 + 18 = 390: p < 0.05 / 390 = 0.000128. H11a and H12 must also have the stated sign.
+
+**Gate:** none of these opens P18.3 by itself. A pass would earn a written registration proposal, not a build.
+
+**Reporting:** FINDINGS F36, the full table, whatever it shows. The rows go into `poc_tests` (H11a, H11b and H12 beside B16's H8-H10; nothing in B16's rows changes) and the events into `poc_stack_events`.
 
 ## B18. Liquidity-sweep reversal (Phase 19): declared 2026-12-31, before computing
 
