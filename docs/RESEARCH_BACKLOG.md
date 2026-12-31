@@ -28,6 +28,7 @@ closed family's trials keep counting.
 | B15 | Crypto cross-sectional momentum (from a Simple Trader reel, Jan 2023 screener example). Hypothesis: among liquid Coinbase USD pairs, the top decile by 1-month return outperforms the universe over the next 1-4 weeks (Liu & Tsyvinski). Optional filter, tested second: entry only on a retest of the broken 20-day high within 1.5%. | queued | Needs: daily bars for all Coinbase USD pairs, delisted ones included (survivorship risk; whether the products API exposes delisted status is still to be checked and noted here), a $ volume floor, a weekly-rebalance paper basket and a declared budget. Not to be built as a discretionary "horizontal line" strategy. The reel's 10%-risk sizing and affiliate funnel are recorded as the reason the source is not treated as evidence. |
 | B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | done 2026-12-31 (F31): 0 of 18 pass, gate not met; family closed at 318 tests | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
 | B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F32): 0 of 54 pass; family closed at 372 tests | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
+| B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | P19.0 registered 2026-12-31; P19.1 waits for the owner's go | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -223,6 +224,85 @@ The owner asked for B16 on the Nasdaq bars after F31.
 **Gate:** as in B14. If QQQ's H8 passes, and at least 3 of the 5 stocks show H8 with the same sign, that earns a written registration proposal. It does not earn a build.
 
 **Reporting:** FINDINGS F32, whatever it shows. Table `poc_tests_nasdaq` in forge.db.
+
+## B18. Liquidity-sweep reversal (Phase 19): declared 2026-12-31, before computing
+
+### P19.0 Sweep diagnostic (runs now)
+
+**Trades:**
+- #3214 (smrt_v41, ETH-USD 1h) and #4027 (core, BTC-USD 1h): the engine on their pinned windows, IS then OOS (the same runs that reproduce their candidates rows), plus their paper forward trades (health.forward_trades).
+- A **stop-out** is a closed trade with exit reason "stop".
+
+**Measures for each stop-out**, on the strategy's own 1h bars and engine ATR(atr_len):
+- **Holding time:** H = exit bar open - entry bar open, with a floor of 1 bar.
+- **Return to entry:** within k x H (k = 1, 2, 4) after the stop bar (the stop bar itself is excluded), did any bar's high reach the entry price (low, for a short)?
+- **Stop-bar type**, against X = the extreme of the 20 bars before the stop bar (the lowest low for a long, the highest high for a short), with depth measured in ATR at the bar before:
+  - **no_break:** the stop bar did not go beyond X; the stop sat inside the swing.
+  - **sweep:** beyond X by more than 0 and less than 0.3 ATR, and the close is back inside X.
+  - **deep_wick:** beyond X by at least 0.3 ATR, and the close is back inside X.
+  - **body_close:** the close is beyond X (a full-body close beyond).
+- **Reported:** the share of stop-outs in each type, per strategy and window.
+
+**The declared variant (one trial per strategy):**
+- **Stop:** for a long, the lowest low of the 20 bars up to and including the signal bar, minus 0.5 x ATR at the signal bar; mirrored for a short.
+- **Floor:** if that level is less than 0.5 ATR from the entry fill, or on the wrong side of it, the stop distance is 0.5 ATR.
+- **Target:** rr_ratio x the new stop distance, as the engine's rule.
+- **Sizing:** risk sizing uses the new distance (the same 1 % risk).
+- **Unchanged:** everything else, including the entry signals.
+- **Run on:** IS, OOS and the paper forward trades (paper.simulate on the same alerts).
+
+**Recording:**
+- Each variant is inserted as a candidates row: filter_of = its parent, the same pinned windows, and cfg key `swing_stop`. A2 then counts it in its family's N.
+- It is not registered in lineage, and it is not a forward test.
+- No verdict is drawn. Using the variant would need its own registration and the adversary, thresholds unchanged.
+
+**Outputs:**
+- FINDINGS F33, whatever it shows.
+- Table `sweep_diag`, shown on the forward-trade autopsy panel.
+
+**Unchanged:** the forward tests (#3214, #4027, #5833), their parameters and their clocks.
+
+### P19.1 Event ledger: hypotheses (the owner's list, written before computing; not yet run)
+
+**Instruments:**
+- crypto 1h: the four pairs;
+- 15m BTC-USD and ETH-USD (`candles_15m`);
+- daily: the research ten ETFs from snapshot `etf-2026-10-30`.
+
+**Sweep event (long):**
+- low < min(low of the prior N bars) - 0.1 ATR(14), and close > that prior low, with N in {20, 50};
+- mirrored for highs (short).
+
+**Sub-type equal-lows:** two of the prior N lows lie within 0.2 ATR of each other, at the swept level.
+
+**Recorded per event:**
+- depth (ATR);
+- bar range / ATR (speed);
+- HTF trend state: for 1h and 15m, the daily close vs its 50-day SMA (last completed day); for daily bars, the 200-day SMA;
+- bars since the level formed;
+- outcomes: MFE/MAE and return at +4, +8 and +16 bars;
+- structure shift: a close above the most recent lower high (mirrored) within 4 bars.
+
+**Hypotheses** (one-sided in the stated direction unless noted):
+
+| | Hypothesis |
+|---|---|
+| H1 | Post-sweep return in the reversal direction > unconditional |
+| H2 | Sweeps aligned with the HTF trend > counter-trend |
+| H3 | Events with a structure shift within 4 bars > those without |
+| H4 | Equal-lows sweeps > single-swing sweeps |
+| H5 | Shallow fast sweeps (depth < 0.5 ATR, range > 1.5 ATR) > deep slow ones |
+| H6 | CRT weekly, daily bars: a Tuesday sweep of Monday's low that closes back inside -> Wed-Thu return toward Monday's high > unconditional, per pair / ETF |
+| H7 | The close-back-inside rule separates sweeps from breakouts: the forward return of close-inside events vs full-body-beyond events |
+
+**Still to be declared** before P19.1 computes:
+- the exact test list (instrument x N x horizon x hypothesis) and its Bonferroni count;
+- "unconditional" for H1;
+- the "lower high" definition for H3;
+- the H6 measure;
+- whether the 372 Phase 18 tests count (they are a different family, so I would say not).
+
+**P19.2 gate:** as in V2_PROMPT 8o.
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 

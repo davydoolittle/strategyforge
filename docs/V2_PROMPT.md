@@ -916,13 +916,39 @@ list rule.
   - H8-H10, 18 tests, Bonferroni over 318. FINDINGS F31.
   - If H8 passes on both pairs, P18.3 uses the POC anchor only.
 - [x] *(2026-12-31: 0 of 54 pass; QQQ's H8 fails; the family closes at 372 tests. FINDINGS F32.)* **P18.6 POC on Nasdaq** (owner's request after F31, declared in RESEARCH_BACKLOG B17 before computing): the B16 rules on B14's 5m SIP bars, with ranges and setups inside one session. 54 tests, Bonferroni over 372. FINDINGS F32.
-- [ ] **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
+- [x] *(2026-12-31: gate not met. H1 failed in F28-F30 and the POC anchor's H8 failed in F31-F32, so `vwap_bounce.py` is not built and no budget is spent.)* **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
   - Build `app/strategies/vwap_bounce.py`, at most 6 parameters: trend_bars, band_touch_atr, confirm (rejection-candle close or reclaim), stop (ATR buffer beyond VWAP), rr_ratio, use_shorts. Add a US-session filter only if H6 held.
   - Declared budget: 100 trials per pair at 15m, seed 10101.
   - Run the adversary on every survivor with at least 30 OOS trades.
   - FINDINGS entry: per-trade SR, ceiling, verdicts.
 
   If H1 fails the gate, that is the finding and the phase stops.
+
+## 8o. Phase 19 — Liquidity-sweep reversal  (owner's spec 2026-12-31, given as "Phase 11"; renumbered because Phase 11 exists)
+
+Queued after Phase 18. P19.0 runs now. P19.1 and later run only after P18.3 is written (it is: gate not met), and only on the owner's go.
+
+- [ ] **P19.0 Sweep diagnostic on existing trades** (RESEARCH_BACKLOG B18, declared before computing):
+  - **Scope:** every closed stop-out of #3214 and #4027, in the IS and OOS windows (engine, pinned windows) and the paper forward trades.
+  - **Measures:**
+    - whether price returned to the entry price within 1x, 2x and 4x the trade's holding time after the stop bar;
+    - whether the stop bar was a wick-through sweep (beyond the prior 20-bar extreme by < 0.3 ATR, closing back inside) or a full-body close beyond.
+  - **Report:** the share of stop-outs that were sweeps.
+  - **One declared variant:** a stop at the prior 20-bar swing extreme minus 0.5 ATR instead of the fixed ATR stop, applied to all trades. One trial per strategy, recorded as a candidates row in its family's count (A2's N).
+  - **Output:** a FINDINGS entry, shown on the dashboard's forward-trade autopsy panel.
+  - **Unchanged:** the forward tests' parameters and clocks.
+- [ ] **P19.1 Event ledger** (hypotheses H1-H7 declared in B18; the exact test list and Bonferroni count are fixed in B18 before computing):
+  - **Data:** crypto 1h; 15m BTC and ETH (`candles_15m` exists); daily ETFs.
+  - **Event:** a sweep event is a bar whose low is below the prior N-bar low by at least 0.1 ATR and that closes above that low (mirrored for highs), with N in {20, 50}. Equal-lows sub-type: two prior lows within 0.2 ATR.
+  - **Recorded per event:** depth, speed, HTF trend, level age.
+  - **Outcomes:** MFE/MAE and returns at +4, +8 and +16 bars, and a structure shift within 4 bars.
+  - **Output:** a FINDINGS entry with the full table.
+- [ ] **P19.2 Gate:** build `app/strategies/sweep.py` only if H1 survives on at least 2 instruments at one or more horizons.
+  - **Parameters**, at most 6: lookback_n, min_depth_atr, require_structure_shift, htf_align, stop = sweep extreme - buffer_atr, target = opposing level or rr_ratio.
+  - **Budget:** 100 trials per instrument, seed 11101.
+  - **Adversary:** on survivors with at least 30 OOS trades.
+  - **If H6 alone survives:** build the CRT weekly rule instead, as a 3-parameter family on daily bars.
+  - **Output:** a FINDINGS entry whatever the result.
 
 ## 9. Not in scope (and why)
 
@@ -956,6 +982,9 @@ Proposed and declined; reopening one needs a written case in DECISION_LOG first.
 | Multi-agent personas (bull, bear, analyst roles) | The adversary is the red team; personas add opinions, not tests. |
 | VWAP study on futures (Phase 18) | No futures data here. |
 | Intraday equity VWAP on the IEX feed (Phase 18) | Alpaca's free IEX feed carries about 2-3 % of consolidated volume, so a volume-weighted VWAP from it is not the market's VWAP. *(2026-12-30: still declined for IEX. The free plan's SIP history, which carries the consolidated volume, is used by P18.4; see DECISION_LOG.)* |
+| Trendline liquidity (Phase 19) | Trendlines are hand-drawn: there is no mechanical definition to test without choosing the lines after the fact. |
+| Sweep entries below 15m (Phase 19) | No data: the free feeds give 15m crypto (P18.1) and 5m equity SIP history, and nothing finer is archived. |
+| Discretionary level selection (Phase 19) | Levels picked by eye cannot be pre-registered. Every level in P19.1 is a fixed prior-N extreme. |
 | A 15-variant VWAP lab, or optimised "quality scores" for bounces (Phase 18) | Every variant and every weight tried is a trial that cannot be counted honestly. |
 | An ML bounce classifier (Phase 18) | No observations to train on until the B12 ledger exists; if one is ever proposed, it is a registration of its own with a held-out period. |
 
