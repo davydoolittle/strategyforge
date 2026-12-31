@@ -29,6 +29,7 @@ closed family's trials keep counting.
 | B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | done 2026-12-31 (F31): 0 of 18 pass, gate not met; family closed at 318 tests | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
 | B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F32): 0 of 54 pass; family closed at 372 tests | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
 | B19 | Historical POC stack: the last 12 completed consolidations' POCs as a level set on 15m BTC-USD and ETH-USD (owner's amendment; below) | done 2026-12-31 (F36): 0 of 18 pass; family closed at 390 tests | Reopens the VWAP/POC family (closed at 372, F32). Bonferroni over 390. |
+| B20 | B19's POC stack on the ten research ETFs, daily bars (owner's request after F36; below) | registered 2026-12-31 (V2_PROMPT 8n, P18.8), run once | Reopens the VWAP/POC family (closed at 390, F36). Bonferroni over 480. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
@@ -277,6 +278,30 @@ The owner's amendment to P18.2 (their P10.2), after F31 and F32. It is registere
 **Gate:** none of these opens P18.3 by itself. A pass would earn a written registration proposal, not a build.
 
 **Reporting:** FINDINGS F36, the full table, whatever it shows. The rows go into `poc_tests` (H11a, H11b and H12 beside B16's H8-H10; nothing in B16's rows changes) and the events into `poc_stack_events`.
+
+## B20. Historical POC stack on daily ETFs: declared 2026-12-31, before computing
+
+The owner asked for B19 "on nasdaq and others", and chose the ten ETFs on daily bars when asked. QQQ is the Nasdaq-100 ETF among them.
+
+**Data:** snapshot `etf-2026-10-30`, daily bars for SPY, QQQ, IWM, EFA, EEM, TLT, IEF, GLD, DBC and UUP, each from its first bar to 2026-10-30.
+
+**Rules:** B19's (and B16's range rule), unchanged and counted in trading days:
+- a range is at least 16 days;
+- ADX(14) < 20 on every day;
+- width under 3 ATR(14);
+- 20 bps profile bins;
+- the last 12 completed, non-overlapping ranges;
+- arming at 1 ATR, touching at 0.15 ATR;
+- outcomes at +4, +8 and +16 days, as excess over the ETF's signed drift (its mean h-day return over the whole window);
+- "older" means more than 96 trading days since the range ended.
+
+Consecutive trading days count as contiguous: weekends and holidays are not gaps.
+
+**Tests:** H11a, H11b and H12 x 3 horizons x 10 ETFs = 90.
+
+**Pass bar:** Bonferroni over the family, 390 + 90 = 480: p < 0.05 / 480 = 0.000104. H11a and H12 must also have the stated sign; H11b is two-sided.
+
+**Reporting:** FINDINGS F37, the full table, whatever it shows. Table `poc_tests_etf`; events in `poc_stack_events_etf`.
 
 ## B18. Liquidity-sweep reversal (Phase 19): declared 2026-12-31, before computing
 
