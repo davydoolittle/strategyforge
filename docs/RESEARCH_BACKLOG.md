@@ -1,3 +1,5 @@
+<!-- Generated from docs/backlog.yaml by app/research_queue.py --render. Edit the YAML, not this file. -->
+
 # Research backlog
 
 What could be tested next, and the screens' declared thresholds. Seeded
@@ -34,6 +36,23 @@ closed family's trials keep counting.
 | B22 | B19's POC stack on SOL-USD and XRP-USD, 1h (below) | done 2026-12-31 (F39): 0 of 18 pass; family closed at 552 tests | Owner's request after F38. Reopens the family (closed at 534). Bonferroni over 552. |
 | B23 | B19's POC stack on BTC-USD and ETH-USD, 1h (below) | done 2026-12-31 (F40): 0 of 18 pass; family closed at 570 tests | Owner's request after F39. Reopens the family (closed at 552). Bonferroni over 570. Same pairs as F36 at 15m: a longer history at a coarser bar, not independent evidence. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
+
+## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
+
+Universe: the research ten (`equities.UNIVERSE`), snapshot `etf-2026-10-30`.
+Each hypothesis is tested once per ETF; the significance bar is Bonferroni
+across all 4 x 10 = 40 tests (one-sided p < 0.05 / 40). F18's turn-of-month
+reading on SPY is already on the record and is not re-scored as new.
+
+| # | hypothesis | on days | against |
+|---|---|---|---|
+| C1 | turn of month | last trading day and first three of each month | all other days |
+| C2 | day of week | each weekday separately (counted as one hypothesis, the most extreme weekday, with its own 5-way correction inside) | the other weekdays |
+| C3 | options-expiration week | the week containing the third Friday | all other weeks |
+| C4 | month end | the last five trading days of the month | all other days |
+
+Written up as a FINDINGS entry whatever the result. Registration, data checks and
+the test statistic go into V2_PROMPT before the run.
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -504,23 +523,6 @@ Crypto event bars end 2026-12-29 23:59 UTC; the ETFs end at the snapshot's end (
 **Reporting:** FINDINGS F34 with the full table. Tables `sweep_events` and `sweep_tests`.
 
 **P19.2 gate:** as in V2_PROMPT 8o.
-
-## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
-
-Universe: the research ten (`equities.UNIVERSE`), snapshot `etf-2026-10-30`.
-Each hypothesis is tested once per ETF; the significance bar is Bonferroni
-across all 4 x 10 = 40 tests (one-sided p < 0.05 / 40). F18's turn-of-month
-reading on SPY is already on the record and is not re-scored as new.
-
-| # | hypothesis | on days | against |
-|---|---|---|---|
-| C1 | turn of month | last trading day and first three of each month | all other days |
-| C2 | day of week | each weekday separately (counted as one hypothesis, the most extreme weekday, with its own 5-way correction inside) | the other weekdays |
-| C3 | options-expiration week | the week containing the third Friday | all other weeks |
-| C4 | month end | the last five trading days of the month | all other days |
-
-Written up as a FINDINGS entry whatever the result. Registration, data checks and
-the test statistic go into V2_PROMPT before the run.
 
 ## Tracker screens (P9.4): declared thresholds
 

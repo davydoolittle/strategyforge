@@ -963,6 +963,56 @@ Queued after Phase 18. P19.0 runs now. P19.1 and later run only after P18.3 is w
   - **If H6 alone survives:** build the CRT weekly rule instead, as a 3-parameter family on daily bars.
   - **Output:** a FINDINGS entry whatever the result.
 
+## 8p. Phase 20 — Research runner and scout  (owner's spec 2026-12-31, given as "Phase 12"; renumbered because P12 exists)
+
+**Governance first.** Nothing in this phase may:
+- create a strategy family;
+- run an optimizer search;
+- change a parameter of any strategy;
+- touch the forward tests.
+
+Those stay human-queued actions under declared budgets.
+
+**Where things run.** The collector's image holds `app/` only, so it cannot see `docs/` or write to the repo, and it has no Claude Code. So:
+- the runner reads the queue from forge.db;
+- `research_queue.py --sync`, run in claude-dev, carries the queue and the results between `docs/backlog.yaml`, FINDINGS and the DB;
+- the scout runs in claude-dev, started by a weekly Unraid User Script.
+
+- [x] *(2026-12-31: `docs/backlog.yaml` and `app/research_queue.py`; 23 items migrated, the Markdown regenerated with the same rows and sections.)* **P20.1 Queue format.** `docs/backlog.yaml` is the source of truth, and `RESEARCH_BACKLOG.md` is generated from it.
+  - **Fields:** id, title, source, edge_class, kind, data_required, status, declared_hypotheses (frozen at queue time), horizons, instruments, tests, family, bonferroni_family_size (computed), gate, evaluator, result_findings_ref, and the declaration prose.
+  - **edge_class:** trend, pullback-continuation, sweep-reversal, cross-sectional, calendar, event or other.
+  - **status:** proposed, queued, running, done, gate_passed, declined, plus two of mine:
+    - parked: an idea that is not queued; it holds the old "deferred" and "not registered" rows;
+    - failed: an evaluator crashed, and the item is never retried.
+  - **Freezing:** once an item has run, its declaration fields are hashed into the record. `--sync` refuses any later edit to them; a changed hypothesis is a new item.
+- [ ] **P20.2 Nightly runner** (`research_runner.py`, collector job `research` at daily 02:00 UTC). Each night it:
+  - takes the oldest queued event study whose evaluator is registered in `research_evaluators.py` and whose data_required exists;
+  - freezes its hash and runs the evaluator on a read-only connection;
+  - writes the run, a FINDINGS draft (numbered at `--sync`) and a `research_trials` row through a fenced connection that can write only `research_*` tables.
+
+  Limits:
+  - one item a night;
+  - no retry of the same hash;
+  - an item that passes its gate becomes gate_passed, with an ntfy push "gate passed: <title> — human decision needed", and nothing is built.
+
+  An evaluator is reviewed code, committed and rebuilt into the image before its item is queued. The runner never writes analysis code.
+- [ ] **P20.3 Weekly scout** (`scout.py`, claude-dev, Monday 03:00 UTC from an Unraid User Script). It is a `claude -p` run with a fixed prompt and restricted tools:
+  - **Tools:** WebSearch, plus WebFetch limited to the declared domains. No Bash, no file tools, no MCP servers.
+  - **Sources** (`docs/scout_sources.yaml`): SSRN finance new papers, arXiv q-fin.TR, and the owner's practitioner whitelist. No social media, no YouTube, no signal sellers.
+  - **Output:** the model returns JSON. `scout.py` checks it and writes at most 5 proposals a week to backlog.yaml with status proposed, filling the intake template:
+    - what the source states and what it leaves unstated;
+    - edge_class and duplicate_of;
+    - data_required and whether we have it;
+    - a one-line grade.
+  - **Spend:** `--max-budget-usd`, default $2, with the spend logged in `research_scout`. It never sets a status beyond proposed.
+- [ ] **P20.4 Research panel:**
+  - the queue with statuses;
+  - hypotheses tested to date by edge class, each with its E[max SR] multiple;
+  - the last 10 FINDINGS one-liners;
+  - gate_passed items highlighted as awaiting a human decision;
+  - the footer "The runner tests declared hypotheses; it never searches parameters or edits strategies."
+- [ ] **P20.5 Declined directions** added to §9.
+
 ## 9. Not in scope (and why)
 
 | APEX section | status | reason |
