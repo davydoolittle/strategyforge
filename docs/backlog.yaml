@@ -969,8 +969,8 @@ items:
       - "Finer bars (1-minute or 1-second) for realistic stop fills"
       - "NQ/MNQ futures bars for an exact replication"
       - "Cost and slippage assumptions"
-    status: "queued"
-    status_note: "registered (V2_PROMPT 8q, Phase 21), approved as written 2026-12-31; evaluator app/orb_qqq.py built, run by hand once"
+    status: "done"
+    status_note: "done 2026-12-31: FAIL (F41); the opening-range family is closed at 1 test"
     queued_on: "2026-12-31"
     declared_hypotheses: []
     horizons: []
@@ -981,9 +981,10 @@ items:
     bonferroni_family_size: 1
     gate: null
     evaluator: null
-    result_findings_ref: []
+    result_findings_ref:
+      - "F41"
     notes: "Scout grade: Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits. Duplicate of: none. Data on hand: partly."
-    declaration_heading: "B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31; registered as V2_PROMPT 8q, approved 2026-12-31)"
+    declaration_heading: "B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31; registered as V2_PROMPT 8q, approved 2026-12-31; done: FAIL, F41)"
     declaration: |
       **Status:** proposed by the weekly scout (P20.3) on 2026-12-31. Not approved and not queued. Its text is the scout's reading of the source, not a checked claim.
 

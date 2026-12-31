@@ -1073,7 +1073,7 @@ Those stay human-queued actions under declared budgets.
   - the footer "The runner tests declared hypotheses; it never searches parameters or edits strategies."
 - [x] *(2026-12-31: four rows added to §9's declined directions; the hypothesis-generation row notes the scout's exception.)* **P20.5 Declined directions** added to §9.
 
-## 8q. Phase 21 — QQQ opening-range breakout: registration (B25)  (written 2026-12-31; approved by the owner as written 2026-12-31)
+## 8q. Phase 21 — QQQ opening-range breakout: registration (B25)  (written 2026-12-31; approved by the owner as written 2026-12-31, done 2026-12-31: FAIL, FINDINGS F41)
 
 Why: B25, kept as parked by the owner from the 2026-12-31 scout run (QuantConnect
 forum, Ludwig J Marx: an opening-range breakout on Nasdaq-100 futures,
@@ -1185,7 +1185,7 @@ No data is needed: everything is in stocks.db now.
 
 - [x] **P21.0 Approval.** *(approved by the owner as written, 2026-12-31.)*
 - [x] *(2026-12-31: built; 17 tests in `tests/test_orb_qqq.py`. The 23 early-close days were cross-checked against the data: every one has 0.02-0.22 of its morning volume after 13:00, against 0.33 for the lowest other session. No returns were computed.)* **P21.1 Evaluator.** `app/orb_qqq.py`, with tests on hand-built sessions with known answers: direction and the equal case, the 14-session volume mean and the first 14 sessions, the 11:25 cut-off, gap fills at entry and stop, the same-bar worst case, the 15:55 exit, early-close and missing-bar skips, sizing with the 4x cap, costs, the 300-trade rule, and the two-condition verdict.
-- [ ] **P21.2 The test.** Commit the code, run once, write FINDINGS F41, then stop and report.
+- [x] *(2026-12-31, run once at `baf3f36`: FAIL, F41.)* **P21.2 The test.** Commit the code, run once, write FINDINGS F41, then stop and report.
 
 ## 9. Not in scope (and why)
 

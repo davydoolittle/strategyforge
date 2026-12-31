@@ -6,6 +6,46 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F41. QQQ opening-range breakout on 5-minute bars (Phase 21, B25): FAIL, both pass conditions missed
+
+*(2026-12-31. Registered as V2_PROMPT 8q and approved as written before any return was computed. Run once at commit `baf3f36`: `orb_qqq.py --run`, result `data/reports/p21_orb_qqq.json`, bars sha256 `f9f05462…dab23` (215,398 rows). Source: the 2026-12-31 scout run, QuantConnect forum, an NQ-futures rule whose own pre-registered out-of-sample test failed.)*
+
+**What was tested.**
+- **One rule:**
+  - **Direction:** the 09:30 bar's direction.
+  - **Volume filter:** that bar's volume at least its 14-session mean.
+  - **Entry:** a stop order at its high or low, live until 11:30.
+  - **Stop:** the other side of that bar.
+  - **Exit:** at 15:55.
+  - **Size:** 1 % risk, notional capped at 4x.
+- **Costs:** 2 bp per stop fill, 1 bp at the time exit.
+- **Window:** QQQ, 2016-01-04 to 2026-12-29: 2,763 sessions. The 23 early-close days were skipped, and no session was missing a bar.
+- **Trades:** 979 (502 long, 477 short), above the 300 minimum.
+- **Pass (both required):** PSR vs 0 >= 0.95 on daily returns, and a positive mean in 2016-2019. N = 1 in a new family.
+
+**Result: FAIL on both conditions.**
+- **Condition 1:** PSR 0.671 (daily Sharpe 0.008, about 0.13 a year). The bar is 0.95.
+- **Condition 2:** the mean in 2016-2019 is -1.4 bp a day.
+
+**Information only:**
+- **Return:** total +9.4 % over 11 years (about 0.8 % a year). Holding QQQ made +516 % (about 18 % a year). PSR of the excess over holding: 0.028.
+- **By half:** 2016-2019 PSR 0.33; 2020-2026 PSR 0.79, a mean of +2.2 bp a day. The rule is best in the author's own development years, and even there it is short of the bar.
+- **Doubled costs:** PSR 0.096.
+- **Longs only:** PSR 0.73; **shorts only:** PSR 0.50.
+- **Trade shape:** 66 % of trades were stopped out, and the median trade is -1.08 R. The 10 best trades sum to 3.2 times the total profit, so without them the rule loses money.
+
+**What it means.**
+- On QQQ shares, the opening-range breakout the source described earns about nothing after modest costs, and it loses in 2016-2019, as the author's own 2015-2019 futures holdout did.
+- The positive 2020-2026 half is the author's tuning period, and it does not reach the bar either.
+- The profit depends on a handful of large days, which is the source's own warning (there, the 10 best trades made 66 % of profit).
+
+**Consequence.**
+- No forward registration is earned.
+- The opening-range family closes at 1 test. Any variant is a new registration counted against it: another range length, volume rule, exit time or instrument, or the futures themselves.
+- B25 is done.
+
+---
+
 ## F40. Historical POC stack on BTC and ETH 1h (P18.11): 0 of 18 pass; older POCs come out slightly negative
 
 *(2026-12-31, the owner's request after F39. Declared in RESEARCH_BACKLOG B23 before computing. `poc_stack_1h.py --run --reg P18.11`; tables `poc_tests_1h_stack_btceth` and `poc_stack_events_1h_btceth`.)*

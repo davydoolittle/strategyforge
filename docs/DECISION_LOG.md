@@ -79,3 +79,4 @@ they are made.
 | 2026-12-31 | Scout run 2026-12-31 ($1.03): of five proposals the owner kept B25 (QQQ opening-range breakout, from the QuantConnect forum) as parked and discarded B24, B26, B27 and B28. Parked is not approved; testing B25 needs its own registration. | V2_PROMPT 8p, P20.3 |
 | 2026-12-31 | Phase 21 registration (B25, QQQ opening-range breakout on 5m SIP bars, 2016-01-04 to 2026-12-29) written for approval as V2_PROMPT 8q. N = 1 in a new family. Pass: PSR vs 0 >= 0.95 and a positive mean in 2016-2019. Not run; no returns computed. | V2_PROMPT 8q |
 | 2026-12-31 | Phase 21 (8q, B25) approved by the owner as written. Evaluator app/orb_qqq.py built with tests; not run yet. | V2_PROMPT 8q |
+| 2026-12-31 | Phase 21 (B25) run once: FAIL (F41). PSR 0.671 < 0.95 and a 2016-2019 mean of -1.4 bp a day. The opening-range family is closed at 1 test. | FINDINGS F41 |
