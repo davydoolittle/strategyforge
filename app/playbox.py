@@ -416,10 +416,61 @@ def make_room(conn, latest, now_ts, when, log=print, grp="crypto"):
 
 # --------------------------------------------------- promotion screen ---
 
+def bar_days(conn, pair, tf, lo, hi):
+    """Day indices (ts // DAY) in [lo, hi] on which the pair has a bar. Crypto
+    trades every day; the ETF and Nasdaq groups only on market days."""
+    if group_of_pair(pair, tf) == "crypto":
+        return set(range(lo // DAY, hi // DAY + 1))
+    if group_of_pair(pair, tf) == "nasdaq5m":
+        q, c = "SELECT DISTINCT ts / 86400 FROM eq_bars_5m WHERE symbol=? AND ts BETWEEN ? AND ?", stocks_ro()
+    else:
+        q, c = "SELECT DISTINCT ts / 86400 FROM candles WHERE pair=? AND ts BETWEEN ? AND ?", conn
+    return {r[0] for r in c.execute(q, (pair, lo, hi))}
+
+
+def marked_path(conn, v, through):
+    """[(day, equity %, bench %)] for the screen: open positions valued at each
+    day's close (gross of exit costs until the exit; the last day uses the
+    engine's own mark, costs included), market days only. Combinations average
+    their members on common days. The leaderboard keeps forward_path."""
+    if v["kind"] == "combo":
+        paths = [dict((p[0], p) for p in marked_path(conn, version(conn, m), through))
+                 for m in json.loads(v["members"])]
+        days = sorted(set.intersection(*[set(p) for p in paths])) if paths else []
+        return [(d, statistics.mean(p[d][1] for p in paths), statistics.mean(p[d][2] for p in paths)) for d in days]
+    cfg = json.loads(v["cfg_json"])
+    cap = cfg["initial_capital"]
+    r = run(conn, v["pair"], v["tf"], cfg, v["hist_start_ts"], through)
+    fwd = [t for t in r["trades"] if t["signal_ts"] >= v["freeze_ts"]]
+    op = r["open_position"]
+    op = op if op and op["signal_ts"] >= v["freeze_ts"] else None
+    px0 = close_at(conn, v["pair"], v["freeze_ts"], v["tf"])
+    days = bar_days(conn, v["pair"], v["tf"], v["freeze_ts"], through)
+    last_d = through // DAY
+    out = []
+    for d in range(v["freeze_ts"] // DAY, last_d + 1):
+        if d not in days and d != v["freeze_ts"] // DAY:
+            continue
+        end_d = min((d + 1) * DAY - 1, through)
+        px = close_at(conn, v["pair"], end_d, v["tf"])
+        eq = sum(t["pnl"] for t in fwd if t["exit_ts"] <= end_d)
+        held = [t for t in fwd if t["entry_ts"] <= end_d < t["exit_ts"]]
+        if op and op["entry_ts"] <= end_d:
+            if d == last_d:
+                eq += op["unrealised"]
+            else:
+                held.append(op)
+        for t in held:
+            eq += (px - t["entry"]) * t["qty"] if t["dir"] == "long" else (t["entry"] - px) * t["qty"]
+        bench = (px / px0 - 1) * 100 if px0 and px else 0.0
+        out.append((day_of(d * DAY), eq / cap * 100, bench))
+    return out
+
+
 def excess_returns(path):
-    """Daily excess returns (version minus benchmark) from a forward path."""
+    """Daily excess returns (version minus benchmark) from a marked path."""
     out, prev = [], (1.0, 1.0)
-    for _, total, _, bench, _ in path:
+    for _, total, bench, *_ in path:
         eq, b = 1 + total / 100, 1 + bench / 100
         out.append((eq / prev[0] - 1 if prev[0] > 0 else 0.0) - (b / prev[1] - 1 if prev[1] > 0 else 0.0))
         prev = (eq, b)
@@ -446,7 +497,7 @@ def screen_version(conn, v):
     look = v["freeze_ts"] + SCREEN_DAYS * DAY
     path = forward_path(conn, v, look)
     total, bench, n = path[-1][1], path[-1][3], path[-1][4]
-    sr, psr = psr_of(excess_returns(path))
+    sr, psr = psr_of(excess_returns(marked_path(conn, v, look)))
     why = []
     if n < SCREEN_TRADES:
         why.append(f"{n} trades < {SCREEN_TRADES}")

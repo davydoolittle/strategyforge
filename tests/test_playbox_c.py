@@ -129,7 +129,8 @@ class TestScreen(unittest.TestCase):
 
     def run_screen(self, through_days, path, ok=True):
         with mock.patch.object(PB, "last_closed", lambda conn, grp="crypto": self.freeze + through_days * DAY), \
-                mock.patch.object(PB, "forward_path", lambda conn, v, through: path):
+                mock.patch.object(PB, "forward_path", lambda conn, v, through: path), \
+                mock.patch.object(PB, "marked_path", lambda conn, v, through: [(p[0], p[1], p[3]) for p in path]):
             return PB.screen_pass(self.conn, "crypto", notify=self.notify(ok), log=lambda m: None)
 
     def test_one_look_at_26_weeks_and_push(self):
@@ -148,9 +149,11 @@ class TestScreen(unittest.TestCase):
         add_version(self.conn, 1, self.freeze)
         seen = []
         with mock.patch.object(PB, "last_closed", lambda conn, grp="crypto": self.freeze + 400 * DAY), \
-                mock.patch.object(PB, "forward_path", lambda conn, v, through: seen.append(through) or rising(182)):
+                mock.patch.object(PB, "forward_path", lambda conn, v, through: seen.append(through) or rising(182)), \
+                mock.patch.object(PB, "marked_path", lambda conn, v, through: seen.append(through) or
+                                  [(p[0], p[1], p[3]) for p in rising(182)]):
             PB.screen_pass(self.conn, "crypto", notify=self.notify(), log=lambda m: None)
-        self.assertEqual(seen, [self.freeze + 182 * DAY])
+        self.assertEqual(seen, [self.freeze + 182 * DAY] * 2)
 
     def test_rule(self):
         cases = {"few trades": (rising(182, n_trades=19), "19 trades < 20"),
@@ -176,13 +179,32 @@ class TestScreen(unittest.TestCase):
         self.assertEqual(len(self.pushes), 2)
 
     def test_psr_helpers(self):
-        path = [("a", 0.0, 0, 0.0, 0), ("b", 1.0, 0, 0.5, 0), ("c", 1.0, 0, 0.5, 0)]
+        path = [("a", 0.0, 0.0), ("b", 1.0, 0.5), ("c", 1.0, 0.5)]
         ex = PB.excess_returns(path)
         self.assertAlmostEqual(ex[1], 0.01 - 0.005)
         self.assertAlmostEqual(ex[2], 0.0)
         self.assertEqual(PB.psr_of([0.0] * 10), (None, None))
         sr, psr = PB.psr_of([0.01, 0.02, 0.015, 0.012, 0.018] * 20)
         self.assertGreater(psr, 0.99)
+
+    def test_marked_path_values_open_trades_daily_on_market_days(self):
+        # one long trade: entry day 1 at 100, exit day 3 at 103 (+30 on qty 10); market days 0, 1, 3 (2 is a holiday)
+        f = self.freeze // DAY * DAY
+        v = {"kind": "single", "pair": "SPY", "tf": "1d", "freeze_ts": f, "hist_start_ts": f - 400 * DAY,
+             "cfg_json": '{"initial_capital": 1000}'}
+        trade = {"signal_ts": f, "entry_ts": f + DAY, "exit_ts": f + 3 * DAY + 10, "dir": "long", "qty": 10,
+                 "entry": 100.0, "pnl": 30.0}
+        closes = {0: 100.0, 1: 101.0, 2: 101.0, 3: 103.0, 4: 104.0}
+        with mock.patch.object(PB, "run", lambda *a: {"trades": [trade], "open_position": None}), \
+                mock.patch.object(PB, "close_at", lambda conn, pair, ts, tf=None: closes[(ts - f) // DAY]), \
+                mock.patch.object(PB, "bar_days", lambda conn, pair, tf, lo, hi: {f // DAY + k for k in (0, 1, 3, 4)}):
+            path = PB.marked_path(self.conn, v, f + 4 * DAY + 100)
+        self.assertEqual([round(p[1], 6) for p in path], [0.0, 1.0, 3.0, 3.0])          # day 1 marked, not 0
+        self.assertEqual([round(p[2], 6) for p in path], [0.0, 1.0, 3.0, 4.0])
+        self.assertEqual(len(path), 4)                                                    # the holiday is skipped
+
+    def test_bar_days_crypto_every_day(self):
+        self.assertEqual(PB.bar_days(self.conn, "BTC-USD", "1h", 0, 3 * DAY), {0, 1, 2, 3})
 
     def test_screen_table_is_fenced(self):
         import sqlite3
