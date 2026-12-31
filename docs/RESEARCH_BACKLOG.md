@@ -36,6 +36,7 @@ closed family's trials keep counting.
 | B22 | B19's POC stack on SOL-USD and XRP-USD, 1h (below) | done 2026-12-31 (F39): 0 of 18 pass; family closed at 552 tests | Owner's request after F38. Reopens the family (closed at 534). Bonferroni over 552. |
 | B23 | B19's POC stack on BTC-USD and ETH-USD, 1h (below) | done 2026-12-31 (F40): 0 of 18 pass; family closed at 570 tests | Owner's request after F39. Reopens the family (closed at 552). Bonferroni over 570. Same pairs as F36 at 15m: a longer history at a coarser bar, not independent evidence. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
+| B25 | Nasdaq-100 opening range breakout with first-candle direction and volume filter | parked 2026-12-31 by the owner (scout proposal kept; the source's own out-of-sample test failed, and our 2016-on QQQ 5m bars overlap both its test and tuning periods). Not approved, not queued. | Scout grade: Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits. Duplicate of: none. Data on hand: partly. |
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 
@@ -523,6 +524,22 @@ Crypto event bars end 2026-12-29 23:59 UTC; the ETFs end at the snapshot's end (
 **Reporting:** FINDINGS F34 with the full table. Tables `sweep_events` and `sweep_tests`.
 
 **P19.2 gate:** as in V2_PROMPT 8o.
+
+## B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31, parked; not approved, not queued)
+
+**Status:** proposed by the weekly scout (P20.3) on 2026-12-31. Not approved and not queued. Its text is the scout's reading of the source, not a checked claim.
+
+**Source:** QuantConnect forum: Ludwig J Marx, 'Opening range breakout on Nasdaq-100 futures: pre-registered, replicated with real orders, failed out of sample', Not shown on the page as fetched; data run through November 2026: <https://www.quantconnect.com/forum/discussion/21814/opening-range-breakout-on-nasdaq-100-futures-pre-registered-replicated-with-real-orders-failed-out-of-sample>
+
+**What the source states:** Rule: direction comes from QQQ's first 5-minute candle (no trade if flat). Trade only if opening volume (9:31-9:34 bars) is at least its prior 14-session average. Enter by stop order at the opening range high (long) or low (short), valid to 11:30. Stop at the opposite side of the range; exit 15:55 ET. Risk 1% of equity, notional capped at 4x. Development period 2020 to November 2026 on MNQ with real orders (platform order simulation or live is not clear from the fetched text): 16.8% a year, Sharpe 0.63, 649 trades. Test period 2015-2019 on NQ, opened once: -4.0% a year, Sharpe -0.33, 426 trades, failing all three pre-registered conditions. 51 variants were counted; the deflated Sharpe of 0.83 missed the 0.95 hurdle. Ten best trades gave 66% of profit, and the median trade is a full 1R loss.
+
+**What it leaves unstated:** Commission and slippage are not itemized, though results are described as after costs (slippage 0.16R with minute data, 0.04R with second data). Transfer from futures to QQQ shares is not established. The holdout predates the development sample, so it is not a forward test. The handling of a bar that touches both entry and stop would need defining for 5m data. Results changed sign or size with the volume source and fill resolution.
+
+**Edge class:** other. **Duplicate of:** none.
+
+**Data required:** QQQ 5-minute regular-hours bars with volume; Finer bars (1-minute or 1-second) for realistic stop fills; NQ/MNQ futures bars for an exact replication; Cost and slippage assumptions. **On hand:** partly.
+
+**Grade:** Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits.
 
 ## Tracker screens (P9.4): declared thresholds
 

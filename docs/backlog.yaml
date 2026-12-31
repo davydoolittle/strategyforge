@@ -959,6 +959,44 @@ items:
       **Reporting:** FINDINGS F34 with the full table. Tables `sweep_events` and `sweep_tests`.
 
       **P19.2 gate:** as in V2_PROMPT 8o.
+  - id: "B25"
+    title: "Nasdaq-100 opening range breakout with first-candle direction and volume filter"
+    source: "QuantConnect forum: Ludwig J Marx, 'Opening range breakout on Nasdaq-100 futures: pre-registered, replicated with real orders, failed out of sample': https://www.quantconnect.com/forum/discussion/21814/opening-range-breakout-on-nasdaq-100-futures-pre-registered-replicated-with-real-orders-failed-out-of-sample"
+    edge_class: "other"
+    kind: "other"
+    data_required:
+      - "QQQ 5-minute regular-hours bars with volume"
+      - "Finer bars (1-minute or 1-second) for realistic stop fills"
+      - "NQ/MNQ futures bars for an exact replication"
+      - "Cost and slippage assumptions"
+    status: "parked"
+    status_note: "parked 2026-12-31 by the owner (scout proposal kept; the source's own out-of-sample test failed, and our 2016-on QQQ 5m bars overlap both its test and tuning periods). Not approved, not queued."
+    queued_on: null
+    declared_hypotheses: []
+    horizons: []
+    instruments: []
+    tests: null
+    family: null
+    bonferroni_family_size: null
+    gate: null
+    evaluator: null
+    result_findings_ref: []
+    notes: "Scout grade: Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits. Duplicate of: none. Data on hand: partly."
+    declaration_heading: "B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31, parked; not approved, not queued)"
+    declaration: |
+      **Status:** proposed by the weekly scout (P20.3) on 2026-12-31. Not approved and not queued. Its text is the scout's reading of the source, not a checked claim.
+
+      **Source:** QuantConnect forum: Ludwig J Marx, 'Opening range breakout on Nasdaq-100 futures: pre-registered, replicated with real orders, failed out of sample', Not shown on the page as fetched; data run through November 2026: <https://www.quantconnect.com/forum/discussion/21814/opening-range-breakout-on-nasdaq-100-futures-pre-registered-replicated-with-real-orders-failed-out-of-sample>
+
+      **What the source states:** Rule: direction comes from QQQ's first 5-minute candle (no trade if flat). Trade only if opening volume (9:31-9:34 bars) is at least its prior 14-session average. Enter by stop order at the opening range high (long) or low (short), valid to 11:30. Stop at the opposite side of the range; exit 15:55 ET. Risk 1% of equity, notional capped at 4x. Development period 2020 to November 2026 on MNQ with real orders (platform order simulation or live is not clear from the fetched text): 16.8% a year, Sharpe 0.63, 649 trades. Test period 2015-2019 on NQ, opened once: -4.0% a year, Sharpe -0.33, 426 trades, failing all three pre-registered conditions. 51 variants were counted; the deflated Sharpe of 0.83 missed the 0.95 hurdle. Ten best trades gave 66% of profit, and the median trade is a full 1R loss.
+
+      **What it leaves unstated:** Commission and slippage are not itemized, though results are described as after costs (slippage 0.16R with minute data, 0.04R with second data). Transfer from futures to QQQ shares is not established. The holdout predates the development sample, so it is not a forward test. The handling of a bar that touches both entry and stop would need defining for 5m data. Results changed sign or size with the volume source and fill resolution.
+
+      **Edge class:** other. **Duplicate of:** none.
+
+      **Data required:** QQQ 5-minute regular-hours bars with volume; Finer bars (1-minute or 1-second) for realistic stop fills; NQ/MNQ futures bars for an exact replication; Cost and slippage assumptions. **On hand:** partly.
+
+      **Grade:** Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits.
 appendix:
   - heading: "Tracker screens (P9.4): declared thresholds"
     body: |
