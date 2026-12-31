@@ -57,6 +57,7 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
 - **F34:** Liquidity-sweep ledger (P19.1; 16 series: crypto 1h and 15m, ten daily ETFs; p < 0.05/590): 0 of 590 pass, and H1 fails everywhere. The P19.2 gate is shut and Phase 19 is closed.
 - **F35:** S&P 100 breadth gauge (P7.12, context only, 2016-10 on, survivor-biased): of 5 entries into red (< 40 %), 2 were hits, 1 partial and 2 false alarms, all with SPY already 10-17 % down. Median SPY 6-month return was +18.8 % after red and +20.6 % after a washout. In the composite, the 2020 peak becomes 66.4, the 2022 peak 46.8, and there is one new false alarm above 50 (2023-10).
 - **F36:** Historical POC stack (P18.7, the last 12 consolidations' POCs, 15m BTC/ETH, p < 0.05/390): 0 of 18 pass. Older POCs don't continue (H11 does not hold), and range volume doesn't rank them. The VWAP/POC family is closed at 390 tests.
+- **F37:** POC stack on the ten ETFs, daily (P18.8, p < 0.05/480): 0 of 90 pass. Older POCs lean slightly positive (22 of 30), but nothing is near the bar. The VWAP/POC family is closed at 480 tests.
 - **F20:** Pre-registered cross-sectional 12-1 momentum, 9 sector + 17 country ETFs, N = 1: FAIL (excess Sharpe -0.06, PSR 0.37). Same risk as equal weight, no selection skill. Closed; variants need their own registration.
 - **F23:** Seven stock factors on point-in-time S&P 500, 2017-2026: FAIL, 0 of 6 testable (best: unchanged 10-K, PSR 0.79 vs 0.99286); profitability not testable (58.6% data). Family closed.
 
@@ -93,6 +94,6 @@ export, and the TSP allocation module. Nothing in this repo places live orders.
   - **List journeys** (`list_journeys.py`): when names made the trade windows, the stock screens or the ETF screen, how they rode, and run-up signs against near-misses that never entered.
     - Descriptive only; `lj_*` tables.
     - Reconstructed history uses today's S&P 100 and ETF list, so it favours survivors.
-- Phase 18 (V2_PROMPT §8n, owner's spec 2026-12-30): `candles_15m` (BTC and ETH, Coinbase 15m, hourly top-up job), `vwap_events.py`. F28-F32, F36: 390 tests (VWAP on crypto, crypto up days and Nasdaq 5m SIP in stocks.db `eq_bars_5m`; the POC anchor on crypto and Nasdaq, `poc_events.py`, `poc_nasdaq.py`, `poc_stack.py`). None passes; P18.3 is not built and the family is closed.
+- Phase 18 (V2_PROMPT §8n, owner's spec 2026-12-30): `candles_15m` (BTC and ETH, Coinbase 15m, hourly top-up job), `vwap_events.py`. F28-F32, F36-F37: 480 tests (VWAP on crypto, crypto up days and Nasdaq 5m SIP in stocks.db `eq_bars_5m`; the POC anchor on crypto and Nasdaq, `poc_events.py`, `poc_nasdaq.py`, `poc_stack.py`, `poc_stack_etf.py`; daily ETFs). None passes; P18.3 is not built and the family is closed.
 - Phase 19 (V2_PROMPT §8o, owner's spec 2026-12-31): liquidity-sweep reversal. P19.0 is done (F33; `sweep_diag.py`, shown on the autopsy panel; engine cfg `swing_stop`). P19.1 is done (F34; `sweep_events.py`): 0 of 590 pass, the gate is shut and the phase is closed.
 - Failures are never deleted: every trial counts in A2's N.

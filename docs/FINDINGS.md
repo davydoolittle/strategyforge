@@ -6,6 +6,124 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F37. Historical POC stack on daily ETFs (P18.8): 0 of 90 pass; older POCs lean slightly positive, but nothing comes near the bar
+
+*(2026-12-31, the owner's request after F36: "run it on nasdaq and others". The owner chose the ten ETFs, daily; QQQ is among them. Declared in RESEARCH_BACKLOG B20 before computing. `poc_stack_etf.py --run`; tables `poc_tests_etf` and `poc_stack_events_etf`.)*
+
+**What was tested.**
+- **Data:** the ten research ETFs, daily bars from snapshot etf-2026-10-30, each from its first day (SPY from 1993).
+- **Rules:** B19's POC-stack rules, unchanged and counted in trading days.
+- **Touches:** 3,691 in all, 218-545 per ETF.
+- **Measure:** outcomes are the excess over each ETF's signed drift.
+- **Pass bar:** p < 0.05 / 480, counting the whole family.
+
+**Result.** 0 of 90 pass.
+- **Smallest p:** SPY H11a at +8 days, p 0.025. That is about 243 times the bar.
+- **Chance check:** 4 of 90 tests are under p = 0.05, about the 4.5 that chance gives.
+- **H11a (older POC retests continue):** 22 of 30 rows are positive, a lean toward continuation, with SPY the strongest (+61 bp over 8 days, p 0.025).
+  - The rows are not independent: the three horizons overlap, and the ETFs move together.
+  - None comes within 200 times the bar.
+- **H11b (older vs latest)** and **H12 (high-volume vs low-volume):** nothing near the bar. 11 of 30 H12 rows are positive.
+
+**What it means.** On daily ETF bars, as on 15m crypto (F36), touching a past consolidation's POC is followed by about the ETF's normal drift. At most there is a faint, untestable lean for older levels.
+
+**Consequence.**
+- No proposal is earned.
+- The VWAP/POC family closes at 480 tests with no pass. Reopening it needs a written case and a new registration, with all 480 counted.
+
+| hyp | ETF | h (days) | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H11a | DBC | 4 | 244 | – | +7.6 | – | +0.468 | 0.32 | fail |
+| H11a | DBC | 8 | 167 | – | +14.7 | – | +0.529 | 0.299 | fail |
+| H11a | DBC | 16 | 107 | – | +30.1 | – | +0.692 | 0.245 | fail |
+| H11a | EEM | 4 | 291 | – | +16.6 | – | +1.001 | 0.159 | fail |
+| H11a | EEM | 8 | 200 | – | +7.8 | – | +0.319 | 0.375 | fail |
+| H11a | EEM | 16 | 125 | – | +37.6 | – | +0.762 | 0.224 | fail |
+| H11a | EFA | 4 | 149 | – | -20.7 | – | -0.803 | 0.788 | fail |
+| H11a | EFA | 8 | 114 | – | -21.2 | – | -0.550 | 0.708 | fail |
+| H11a | EFA | 16 | 76 | – | -87.6 | – | -1.358 | 0.911 | fail |
+| H11a | GLD | 4 | 178 | – | -5.6 | – | -0.408 | 0.658 | fail |
+| H11a | GLD | 8 | 130 | – | -21.6 | – | -0.926 | 0.822 | fail |
+| H11a | GLD | 16 | 82 | – | +42.1 | – | +1.046 | 0.149 | fail |
+| H11a | IEF | 4 | 122 | – | +7.4 | – | +1.022 | 0.154 | fail |
+| H11a | IEF | 8 | 90 | – | -4.6 | – | -0.411 | 0.659 | fail |
+| H11a | IEF | 16 | 62 | – | +4.5 | – | +0.211 | 0.417 | fail |
+| H11a | IWM | 4 | 270 | – | +15.3 | – | +0.665 | 0.253 | fail |
+| H11a | IWM | 8 | 177 | – | -13.5 | – | -0.373 | 0.645 | fail |
+| H11a | IWM | 16 | 107 | – | -14.1 | – | -0.203 | 0.58 | fail |
+| H11a | QQQ | 4 | 135 | – | +17.4 | – | +0.521 | 0.302 | fail |
+| H11a | QQQ | 8 | 103 | – | +50.8 | – | +1.086 | 0.14 | fail |
+| H11a | QQQ | 16 | 66 | – | +14.9 | – | +0.173 | 0.431 | fail |
+| H11a | SPY | 4 | 247 | – | +34.0 | – | +1.695 | 0.0456 | fail |
+| H11a | SPY | 8 | 173 | – | +61.4 | – | +1.968 | 0.0253 | fail |
+| H11a | SPY | 16 | 106 | – | +20.8 | – | +0.367 | 0.357 | fail |
+| H11a | TLT | 4 | 201 | – | +19.3 | – | +1.721 | 0.0434 | fail |
+| H11a | TLT | 8 | 149 | – | +15.0 | – | +0.901 | 0.185 | fail |
+| H11a | TLT | 16 | 103 | – | +26.6 | – | +0.933 | 0.177 | fail |
+| H11a | UUP | 4 | 195 | – | +2.1 | – | +0.277 | 0.391 | fail |
+| H11a | UUP | 8 | 148 | – | +14.8 | – | +1.159 | 0.124 | fail |
+| H11a | UUP | 16 | 100 | – | +7.3 | – | +0.370 | 0.356 | fail |
+| H11b | DBC | 4 | 244 | 69 | +7.6 | +6.1 | +0.056 | 0.956 | fail |
+| H11b | DBC | 8 | 167 | 49 | +14.7 | -40.7 | +0.963 | 0.339 | fail |
+| H11b | DBC | 16 | 107 | 34 | +30.1 | -30.2 | +0.674 | 0.503 | fail |
+| H11b | EEM | 4 | 291 | 79 | +16.6 | +17.4 | -0.023 | 0.982 | fail |
+| H11b | EEM | 8 | 200 | 58 | +7.8 | -16.6 | +0.355 | 0.724 | fail |
+| H11b | EEM | 16 | 125 | 41 | +37.6 | +118.4 | -0.672 | 0.504 | fail |
+| H11b | EFA | 4 | 149 | 73 | -20.7 | +0.8 | -0.638 | 0.524 | fail |
+| H11b | EFA | 8 | 114 | 53 | -21.2 | +11.4 | -0.602 | 0.548 | fail |
+| H11b | EFA | 16 | 76 | 41 | -87.6 | -89.3 | +0.020 | 0.984 | fail |
+| H11b | GLD | 4 | 178 | 60 | -5.6 | -14.6 | +0.284 | 0.777 | fail |
+| H11b | GLD | 8 | 130 | 47 | -21.6 | -24.9 | +0.065 | 0.948 | fail |
+| H11b | GLD | 16 | 82 | 38 | +42.1 | -31.2 | +0.896 | 0.374 | fail |
+| H11b | IEF | 4 | 122 | 66 | +7.4 | +9.9 | -0.231 | 0.818 | fail |
+| H11b | IEF | 8 | 90 | 47 | -4.6 | +4.5 | -0.535 | 0.594 | fail |
+| H11b | IEF | 16 | 62 | 36 | +4.5 | -18.3 | +0.810 | 0.42 | fail |
+| H11b | IWM | 4 | 270 | 85 | +15.3 | -31.1 | +1.328 | 0.186 | fail |
+| H11b | IWM | 8 | 177 | 65 | -13.5 | -55.3 | +0.840 | 0.402 | fail |
+| H11b | IWM | 16 | 107 | 49 | -14.1 | -38.6 | +0.270 | 0.788 | fail |
+| H11b | QQQ | 4 | 135 | 114 | +17.4 | -72.9 | +1.962 | 0.0509 | fail |
+| H11b | QQQ | 8 | 103 | 86 | +50.8 | -78.2 | +1.965 | 0.0509 | fail |
+| H11b | QQQ | 16 | 66 | 65 | +14.9 | -82.3 | +0.916 | 0.362 | fail |
+| H11b | SPY | 4 | 247 | 128 | +34.0 | +7.5 | +0.890 | 0.374 | fail |
+| H11b | SPY | 8 | 173 | 94 | +61.4 | +27.7 | +0.812 | 0.418 | fail |
+| H11b | SPY | 16 | 106 | 72 | +20.8 | +3.4 | +0.211 | 0.833 | fail |
+| H11b | TLT | 4 | 201 | 89 | +19.3 | +0.4 | +0.815 | 0.416 | fail |
+| H11b | TLT | 8 | 149 | 62 | +15.0 | +0.9 | +0.374 | 0.709 | fail |
+| H11b | TLT | 16 | 103 | 43 | +26.6 | +43.8 | -0.271 | 0.787 | fail |
+| H11b | UUP | 4 | 195 | 65 | +2.1 | -2.4 | +0.267 | 0.79 | fail |
+| H11b | UUP | 8 | 148 | 50 | +14.8 | +29.3 | -0.455 | 0.651 | fail |
+| H11b | UUP | 16 | 100 | 32 | +7.3 | +12.1 | -0.109 | 0.914 | fail |
+| H12 | DBC | 4 | 171 | 143 | +0.5 | +15.8 | -0.578 | 0.718 | fail |
+| H12 | DBC | 8 | 127 | 90 | -11.3 | +30.3 | -0.914 | 0.819 | fail |
+| H12 | DBC | 16 | 82 | 59 | +17.1 | +3.9 | +0.173 | 0.432 | fail |
+| H12 | EEM | 4 | 173 | 187 | +26.5 | +18.0 | +0.271 | 0.393 | fail |
+| H12 | EEM | 8 | 122 | 128 | +4.2 | +20.1 | -0.327 | 0.628 | fail |
+| H12 | EEM | 16 | 83 | 77 | +92.4 | +7.1 | +0.898 | 0.185 | fail |
+| H12 | EFA | 4 | 121 | 109 | -21.6 | -18.9 | -0.076 | 0.53 | fail |
+| H12 | EFA | 8 | 90 | 83 | -0.2 | -27.1 | +0.483 | 0.315 | fail |
+| H12 | EFA | 16 | 64 | 55 | -99.0 | -92.5 | -0.070 | 0.528 | fail |
+| H12 | GLD | 4 | 158 | 65 | -18.1 | -4.9 | -0.504 | 0.693 | fail |
+| H12 | GLD | 8 | 125 | 43 | -30.4 | -40.1 | +0.223 | 0.412 | fail |
+| H12 | GLD | 16 | 82 | 29 | +10.9 | -23.0 | +0.468 | 0.321 | fail |
+| H12 | IEF | 4 | 120 | 53 | +10.8 | +3.7 | +0.521 | 0.302 | fail |
+| H12 | IEF | 8 | 90 | 38 | +8.9 | -28.4 | +1.757 | 0.0422 | fail |
+| H12 | IEF | 16 | 61 | 28 | -5.4 | +0.2 | -0.137 | 0.554 | fail |
+| H12 | IWM | 4 | 167 | 199 | +0.2 | +2.1 | -0.053 | 0.521 | fail |
+| H12 | IWM | 8 | 110 | 142 | -18.3 | -31.9 | +0.242 | 0.404 | fail |
+| H12 | IWM | 16 | 74 | 89 | -65.5 | +6.0 | -0.715 | 0.762 | fail |
+| H12 | QQQ | 4 | 164 | 59 | +1.1 | -57.3 | +1.119 | 0.133 | fail |
+| H12 | QQQ | 8 | 125 | 42 | +13.2 | -30.7 | +0.642 | 0.261 | fail |
+| H12 | QQQ | 16 | 88 | 30 | -42.2 | +83.5 | -0.955 | 0.828 | fail |
+| H12 | SPY | 4 | 212 | 144 | +21.5 | +34.8 | -0.426 | 0.665 | fail |
+| H12 | SPY | 8 | 155 | 100 | +30.5 | +101.1 | -1.420 | 0.921 | fail |
+| H12 | SPY | 16 | 101 | 67 | +23.1 | +34.4 | -0.127 | 0.551 | fail |
+| H12 | TLT | 4 | 222 | 52 | +4.4 | +88.6 | -2.507 | 0.993 | fail |
+| H12 | TLT | 8 | 161 | 40 | +14.4 | +32.5 | -0.339 | 0.632 | fail |
+| H12 | TLT | 16 | 106 | 33 | +28.2 | +29.2 | -0.013 | 0.505 | fail |
+| H12 | UUP | 4 | 185 | 60 | -5.9 | +24.7 | -1.829 | 0.965 | fail |
+| H12 | UUP | 8 | 141 | 47 | -0.4 | +50.5 | -1.809 | 0.963 | fail |
+| H12 | UUP | 16 | 98 | 30 | -17.9 | +53.7 | -1.892 | 0.968 | fail |
+
 ## F36. Historical POC stack (P18.7): 0 of 18 pass; older POCs show no continuation, and range volume does not rank them
 
 *(2026-12-31, the owner's amendment to P18.2. Declared in RESEARCH_BACKLOG B19 before computing. `poc_stack.py --run`; rows H11a, H11b and H12 in `poc_tests`, beside F31's H8-H10, which are unchanged; events in `poc_stack_events`.)*

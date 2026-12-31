@@ -67,5 +67,18 @@ class TestScan(unittest.TestCase):
         self.assertAlmostEqual(S.ALPHA, 0.05 / 390)
 
 
+class TestEtfDaily(unittest.TestCase):
+    def test_trading_day_index_and_bar_restored(self):
+        import poc_stack_etf as E
+        import vwap_events as V
+        with E.trading_days():
+            self.assertEqual(V.BAR, 86400)
+            idx = [E.BASE + k * 86400 for k in range(5)]
+            self.assertTrue(V.continuous(idx, 0, 4))            # Friday to Thursday is 4 trading days, no gap
+        self.assertEqual(V.BAR, 900)
+        self.assertAlmostEqual(E.ALPHA, 0.05 / 480)
+        self.assertEqual(len(E.ETFS), 10)
+
+
 if __name__ == "__main__":
     unittest.main()
