@@ -6,6 +6,46 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F39. Historical POC stack on SOL and XRP 1h (P18.10): 0 of 18 pass
+
+*(2026-12-31, the owner's request after F38. Declared in RESEARCH_BACKLOG B22 before computing. `poc_stack_1h.py --run`; tables `poc_tests_1h_stack` and `poc_stack_events_1h`.)*
+
+**What was tested.**
+- **Rules:** B19's POC-stack rules on 1h bars.
+- **Windows:** SOL from 2021-07-13 and XRP from 2023-07-30, after their flat placeholder bars, to 2026-12-29.
+- **Touches:** SOL 2,901, XRP 2,226.
+- **Pass bar:** p < 0.05 / 552, counting the whole family.
+
+**Result.** 0 of 18 pass.
+- **Smallest p:** XRP-USD H12 at +8 bars, p 0.013 (high-volume POCs +15.32 bp against -14.51 bp). That is about 141 times the bar, and the same row on SOL is not significant.
+- **H11a (older POCs continue):** 4 of 6 rows are positive. SOL is +4.7 to +7.0 bp (p 0.17-0.30), and XRP is mixed.
+- **H11b:** nothing near the bar.
+
+**Consequence.**
+- No proposal is earned.
+- The VWAP/POC family closes at 552 tests with no pass. Reopening it needs a written case and a new registration, with all 552 counted.
+
+| hyp | pair | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H11a | SOL | 4 | 1666 | – | +4.65 | – | +0.950 | 0.171 | fail |
+| H11a | SOL | 8 | 1251 | – | +5.87 | – | +0.794 | 0.214 | fail |
+| H11a | SOL | 16 | 862 | – | +7.00 | – | +0.537 | 0.296 | fail |
+| H11a | XRP | 4 | 1277 | – | -0.83 | – | -0.183 | 0.572 | fail |
+| H11a | XRP | 8 | 926 | – | +3.20 | – | +0.426 | 0.335 | fail |
+| H11a | XRP | 16 | 628 | – | -7.65 | – | -0.645 | 0.74 | fail |
+| H11b | SOL | 4 | 1666 | 528 | +4.65 | +1.88 | +0.294 | 0.769 | fail |
+| H11b | SOL | 8 | 1251 | 422 | +5.87 | +10.10 | -0.281 | 0.779 | fail |
+| H11b | SOL | 16 | 862 | 307 | +7.00 | +17.96 | -0.429 | 0.668 | fail |
+| H11b | XRP | 4 | 1277 | 346 | -0.83 | -0.44 | -0.042 | 0.966 | fail |
+| H11b | XRP | 8 | 926 | 275 | +3.20 | -13.53 | +1.134 | 0.257 | fail |
+| H11b | XRP | 16 | 628 | 207 | -7.65 | -25.72 | +0.815 | 0.416 | fail |
+| H12 | SOL | 4 | 1163 | 955 | +9.49 | -0.08 | +1.082 | 0.14 | fail |
+| H12 | SOL | 8 | 871 | 729 | +13.00 | +8.01 | +0.373 | 0.354 | fail |
+| H12 | SOL | 16 | 613 | 499 | +17.97 | -0.27 | +0.783 | 0.217 | fail |
+| H12 | XRP | 4 | 868 | 715 | +2.27 | -3.10 | +0.662 | 0.254 | fail |
+| H12 | XRP | 8 | 627 | 546 | +15.32 | -14.51 | +2.237 | 0.0127 | fail |
+| H12 | XRP | 16 | 451 | 361 | +5.10 | -23.73 | +1.371 | 0.0854 | fail |
+
 ## F38. Historical POC stack on Nasdaq 5m (P18.9): 0 of 54 pass; touches of past POCs are followed by the drift
 
 *(2026-12-31, the owner's request after F37. Declared in RESEARCH_BACKLOG B21 before computing. `poc_stack_nasdaq.py --run`; tables `poc_tests_nasdaq_stack` and `poc_stack_events_nasdaq`.)*

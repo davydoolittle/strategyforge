@@ -97,5 +97,17 @@ class TestNasdaq(unittest.TestCase):
             self.assertEqual(L[39], 20)                        # restarts after the gap, not 40
 
 
+
+class TestHourly(unittest.TestCase):
+    def test_alpha_pairs_and_bar_restored(self):
+        import poc_stack_1h as Q
+        import vwap_events as V
+        self.assertAlmostEqual(Q.ALPHA, 0.05 / 552)
+        self.assertEqual(Q.PAIRS, ("SOL-USD", "XRP-USD"))
+        with Q.hourly_bars():
+            self.assertEqual(V.BAR, 3600)
+        self.assertEqual(V.BAR, 900)
+
+
 if __name__ == "__main__":
     unittest.main()

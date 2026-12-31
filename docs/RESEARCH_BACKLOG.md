@@ -31,7 +31,7 @@ closed family's trials keep counting.
 | B19 | Historical POC stack: the last 12 completed consolidations' POCs as a level set on 15m BTC-USD and ETH-USD (owner's amendment; below) | done 2026-12-31 (F36): 0 of 18 pass; family closed at 390 tests | Reopens the VWAP/POC family (closed at 372, F32). Bonferroni over 390. |
 | B20 | B19's POC stack on the ten research ETFs, daily bars (owner's request after F36; below) | done 2026-12-31 (F37): 0 of 90 pass; family closed at 480 tests | Reopens the VWAP/POC family (closed at 390, F36). Bonferroni over 480. |
 | B21 | B19's POC stack on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | done 2026-12-31 (F38): 0 of 54 pass; family closed at 534 tests | Owner's request after F37. Reopens the family (closed at 480). Bonferroni over 534. Stocks survivor-biased, as in B14. |
-| B22 | B19's POC stack on SOL-USD and XRP-USD, 1h (below) | registered 2026-12-31 (V2_PROMPT 8n, P18.10), run once | Owner's request after F38. Reopens the family (closed at 534). Bonferroni over 552. |
+| B22 | B19's POC stack on SOL-USD and XRP-USD, 1h (below) | done 2026-12-31 (F39): 0 of 18 pass; family closed at 552 tests | Owner's request after F38. Reopens the family (closed at 534). Bonferroni over 552. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
