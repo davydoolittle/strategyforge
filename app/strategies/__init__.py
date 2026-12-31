@@ -44,3 +44,7 @@ def names():
 
 
 from strategies import core, smrt_v41, squeeze  # noqa: E402,F401  (each registers itself)
+from strategies import donchian, revert  # noqa: E402,F401  (playbox only: V2_PROMPT 8m part C)
+
+# families the optimizer must refuse: no budget may be declared for them (8m part C, P17.5)
+PLAYBOX_ONLY = frozenset({"donchian", "revert"})

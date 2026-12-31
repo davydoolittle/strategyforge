@@ -175,6 +175,15 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
     if signals is None:
         sig = fam.signals({"ts": ts, "open": o, "high": h, "low": l, "close": c, "volume": v,
                            "atr": atr_v, "from_i": from_i}, cfg)
+    # Phase 17 part C, both off unless asked for (no existing family uses them):
+    # a family's exit_signals() -> (exit_long, exit_short) per bar closes an open
+    # position at the next open; cfg["max_hold_bars"] = H closes it at the open
+    # H bars after its entry. An entry or reversal signal on the same bar wins.
+    exit_sig = None
+    if signals is None and hasattr(fam, "exit_signals"):
+        exit_sig = fam.exit_signals({"ts": ts, "open": o, "high": h, "low": l, "close": c, "volume": v,
+                                     "atr": atr_v, "from_i": from_i}, cfg)
+    max_hold = cfg.get("max_hold_bars")
 
     tick = inst["tick_size"] if inst else cfg["tick_size"]
     slip = 0.0 if inst else cfg["slippage_ticks"] * tick
@@ -280,7 +289,7 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
             pending["wait"] -= 1
         elif pending is not None:
             if pos is not None and pending.get("flip"):
-                close_position(o[i], bar_open_ts, "opposite", True)
+                close_position(o[i], bar_open_ts, pending.get("reason", "opposite"), True)
             if pos is None and pending["action"] in ("long", "short"):
                 kind = pending["action"]
                 entry_px = o[i] + slip_at(o[i]) if kind == "long" else o[i] - slip_at(o[i])
@@ -292,7 +301,7 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
                 if inst:
                     qty = min(qty, equity * inst["max_leverage"] / entry_px)
                 pos = {
-                    "dir": kind, "qty": qty, "entry": entry_px, "entry_ts": bar_open_ts,
+                    "dir": kind, "qty": qty, "entry": entry_px, "entry_ts": bar_open_ts, "entry_i": i,
                     "signal_ts": pending["signal_ts"], "atr": pending["atr"],
                     "stop": entry_px - stop_dist if kind == "long" else entry_px + stop_dist,
                     "limit": entry_px + stop_dist * cfg["rr_ratio"] if kind == "long"
@@ -356,6 +365,12 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
             pending = {"action": "short", "atr": atr_v[i], "flip": pos is not None,
                        "signal_ts": ts[i], "sig_i": i, "wait": delay}
             entries.append({"ts": ts[i], "side": "short", "close": c[i]})
+        elif pos is not None and pending is None and (exit_sig is not None or max_hold):
+            ex = exit_sig is not None and exit_sig[i][0 if pos["dir"] == "long" else 1]
+            aged = bool(max_hold) and i - pos["entry_i"] + 1 >= max_hold
+            if ex or aged:
+                pending = {"action": "flat", "flip": True, "reason": "exit" if ex else "time",
+                           "signal_ts": ts[i], "sig_i": i, "wait": delay}
 
     # still open at the last bar: marked at its close as if closed at market
     open_position = None
@@ -368,7 +383,7 @@ def backtest(conn, pair, cfg, start_iso, end_iso, tf_seconds=3600, signals=None)
                              unrealised=gross - (pos["entry"] + px) * pos["qty"] * comm)
     # signalled on the last bar, fills at the next bar's open
     pending_entry = ({"side": pending["action"], "signal_ts": pending["signal_ts"]}
-                     if pending is not None else None)
+                     if pending is not None and pending["action"] != "flat" else None)
 
     wins = [t for t in trades if t["pnl"] > 0]
     gross_p = sum(t["pnl"] for t in wins)

@@ -69,17 +69,18 @@ class TestScout(unittest.TestCase):
         self.assertEqual(self.run_scout(fake([prop(1), prop(2, edge_class="event", duplicate_of="B3")])), 0)
         d = R.load(self.yaml)
         new = d["items"][len(self.before["items"]):]
-        self.assertEqual([it["id"] for it in new], ["B24", "B25"])
+        nxt = S.next_id(self.before)
+        self.assertEqual([it["id"] for it in new], [nxt, f"B{int(nxt[1:]) + 1}"])
         self.assertEqual({it["status"] for it in new}, {"proposed"})
         self.assertEqual(R.validate(d), [])
         self.assertEqual(d["items"][:len(self.before["items"])], self.before["items"])   # nothing else changed
         self.assertIn("Duplicate of: B3", new[1]["notes"])
         self.assertIn("**What it leaves unstated:** Costs.", new[0]["declaration"])
         with open(self.md) as f:
-            self.assertIn("B24. Scout proposal: Idea 1", f.read())
+            self.assertIn(f"{nxt}. Scout proposal: Idea 1", f.read())
         row = sqlite3.connect(self.db).execute("SELECT status, cost_usd, budget_usd, n_returned, n_written, written"
                                                " FROM research_scout").fetchone()
-        self.assertEqual(row, ("success", 0.42, 2.0, 2, 2, '["B24", "B25"]'))
+        self.assertEqual(row, ("success", 0.42, 2.0, 2, 2, json.dumps([it["id"] for it in new])))
 
     def test_rejections(self):
         props = [prop(1, source_url="https://www.youtube.com/watch?v=x"),

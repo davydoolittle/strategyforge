@@ -182,6 +182,8 @@ def seed_for_pair(base_seed, pair, pairs=None):
 
 
 def check_budget(conn, pair, tf, family, trials, base_seed):
+    if family in strategies.PLAYBOX_ONLY:
+        raise SystemExit(f"{family} is a playbox-only family (V2_PROMPT 8m part C): the optimizer may not search it")
     budget = DECLARED_BUDGETS.get((family, tf))
     if budget is None:
         return

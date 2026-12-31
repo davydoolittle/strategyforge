@@ -35,10 +35,21 @@ stay in the ledger. Never writes candidates, strategies, lineage, paper
 tables or signals_log; never posts to davesbridge. Only web.py imports it.
 Its trials are not candidates and do not enter A2's N.
 
+Part C (8m part C, approved 2026-12-31): the search runs in GROUPS, each with
+its own round, freeze, ledger, live cap of 26 and panel section; versions in
+different groups never retire or combine with each other.
+  crypto  BTC ETH SOL XRP at 1h 4h 1d, 3-year history (part A, unchanged)
+  etf     the ten research ETFs at 1d from forge.db candles, 10-year history
+The families include donchian and revert (playbox only). The promotion screen
+(P17.6) looks at each live version once, exactly 26 weeks (182 days) after its
+freeze. It is eligible if it has at least 20 forward trades, a forward return
+above its benchmark, and a PSR of daily excess returns vs 0 of at least 0.95.
+An eligible version gets an ntfy push; it is a screen, never evidence.
+
 Usage
-  python playbox.py --round          # the weekly round (forward, checks, purge, trials, freeze)
-  python playbox.py --forward        # the daily forward pass
-  python playbox.py --report         # print the leaderboard and the ledger counts, read-only
+  python playbox.py --round [--group etf]    # the weekly round(s): forward, screen, checks, purge, trials, freeze
+  python playbox.py --forward [--group etf]  # the daily forward pass and the screen
+  python playbox.py --report                 # print the leaderboard and the ledger counts, read-only
 """
 
 import argparse
@@ -54,18 +65,44 @@ import time
 from datetime import datetime, timezone
 
 import engine
+import equities
 import main
 import strategies
+import validation
 
 DB_PATH = os.environ.get("FORGE_DB", "/data/forge.db")
-TABLES = ("playbox_rounds", "playbox_trials", "playbox_versions", "playbox_forward", "playbox_checks")
+TABLES = ("playbox_rounds", "playbox_trials", "playbox_versions", "playbox_forward", "playbox_checks",
+          "playbox_screen")
 PAIRS = tuple(main.PAIRS)
 TFS = {"1h": 3600, "4h": 14400, "1d": 86400}
-FAMILIES = tuple(sorted(strategies.REGISTRY))     # core, smrt_v41, squeeze
+FAMILIES = tuple(sorted(strategies.REGISTRY))     # core, donchian, revert, smrt_v41, squeeze
 N_SINGLES, N_COMBOS = 240, 60
 HISTORY_DAYS = 3 * 365
 MIN_TRADES = 30
 WARMUP_DAYS = 400                 # candles loaded before the scored window (300 bars at 1d, plus slack)
+# part C groups. history/warmup in calendar days; ETF daily bars need ~435 days for the engine's 300 warmup bars
+GROUPS = {
+    "crypto": {"pairs": None, "tfs": None, "history_days": None, "warmup_days": None},  # None: part A's constants
+    "etf": {"pairs": tuple(equities.UNIVERSE), "tfs": ("1d",), "history_days": 3650, "warmup_days": 500},
+}
+SCREEN_DAYS, SCREEN_TRADES, SCREEN_PSR = 182, 20, 0.95
+
+
+def g_pairs(grp):
+    return GROUPS[grp]["pairs"] or PAIRS
+
+
+def g_tfs(grp):
+    return GROUPS[grp]["tfs"] or tuple(sorted(TFS))
+
+
+def g_hist(grp):
+    return GROUPS[grp]["history_days"] or HISTORY_DAYS
+
+
+def g_warm(grp):
+    return GROUPS[grp]["warmup_days"] or WARMUP_DAYS
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")
 MAX_LIVE = 26
 PURGE_WEEKS, PURGE_TRADES, PURGE_CHECKS, PURGE_DD = 8, 10, 4, 0.25
 MIN_COMMON_DAYS = 7
@@ -110,6 +147,13 @@ def ensure_tables(conn):
         version_id INTEGER NOT NULL, check_date TEXT NOT NULL, weeks REAL, n_trades INTEGER,
         total_pct REAL, bench_pct REAL, dd_pct REAL, below INTEGER,
         PRIMARY KEY (version_id, check_date))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS playbox_screen (
+        version_id INTEGER PRIMARY KEY, grp TEXT, look_day TEXT, n_trades INTEGER, total_pct REAL,
+        bench_pct REAL, excess_sharpe REAL, psr REAL, eligible INTEGER, reason TEXT, notified INTEGER DEFAULT 0,
+        done_at TEXT)""")
+    for t in ("playbox_versions", "playbox_rounds"):
+        if "grp" not in [r[1] for r in conn.execute(f"PRAGMA table_info({t})")]:
+            conn.execute(f"ALTER TABLE {t} ADD COLUMN grp TEXT DEFAULT 'crypto'")
     conn.commit()
 
 
@@ -158,11 +202,16 @@ def single_cfg(family, pair, tf, rng):
     return cfg, fam.cfg_ok(cfg)
 
 
+def group_of_pair(pair):
+    return next((g for g in GROUPS if pair in g_pairs(g)), "crypto")
+
+
 def run(conn, pair, tf, cfg, hist_start, end_ts):
     """Engine trades with signal in [hist_start, end_ts], candles before
-    hist_start - WARMUP_DAYS ignored, so the result does not drift as older
-    candles are backfilled."""
-    cfg = {**cfg, "history_start_ts": hist_start - WARMUP_DAYS * DAY}
+    hist_start - the group's warmup ignored, so the result does not drift as
+    older candles are backfilled."""
+    warm = g_warm(group_of_pair(pair))
+    cfg = {**cfg, "history_start_ts": hist_start - warm * DAY}
     r = engine.backtest(conn, pair, cfg, iso(hist_start), iso(end_ts), TFS[tf])
     return r
 
@@ -180,6 +229,20 @@ def last_closed_hour(conn):
     return None if newest is None else newest - 3600      # the newest stored hour may still be forming
 
 
+def last_closed(conn, grp="crypto"):
+    """The group's freeze / forward-through time. crypto: the last closed hour.
+    etf: the end of the newest trading day all ten ETFs have (daily bars are
+    stored complete), so a forward signal is always on a later bar."""
+    if grp == "crypto":
+        return last_closed_hour(conn)
+    pairs = g_pairs(grp)
+    rows = conn.execute(f"SELECT pair, MAX(ts) FROM candles WHERE pair IN ({','.join('?' * len(pairs))})"
+                        " GROUP BY pair", pairs).fetchall()
+    if len(rows) < len(pairs):
+        return None
+    return min(m for _, m in rows) + DAY - 1
+
+
 def close_at(conn, pair, ts):
     r = conn.execute("SELECT close FROM candles WHERE pair=? AND ts<=? ORDER BY ts DESC LIMIT 1",
                      (pair, ts)).fetchone()
@@ -193,9 +256,10 @@ def code_hash():
 
 # ------------------------------------------------------------ forward ---
 
-def live_versions(conn):
+def live_versions(conn, grp=None):
+    q = "SELECT * FROM playbox_versions WHERE status='live'" + (" AND COALESCE(grp, 'crypto')=?" if grp else "")
     return [dict(zip([c[0] for c in cur.description], r)) for cur in [conn.execute(
-        "SELECT * FROM playbox_versions WHERE status='live' ORDER BY id")] for r in cur.fetchall()]
+        q + " ORDER BY id", (grp,) if grp else ())] for r in cur.fetchall()]
 
 
 def version(conn, vid):
@@ -245,14 +309,14 @@ def drawdown(path):
     return dd
 
 
-def forward_pass(conn, now=None, log=print):
-    """Mark every live version; returns {version_id: latest row}."""
-    through = last_closed_hour(conn)
+def forward_pass(conn, now=None, log=print, grp="crypto"):
+    """Mark every live version of the group; returns {version_id: latest row}."""
+    through = last_closed(conn, grp)
     out, rows = {}, []
     if through is None:
         return out
     at = now_text()
-    for v in live_versions(conn):
+    for v in live_versions(conn, grp):
         if through < v["freeze_ts"]:
             continue
         path = forward_path(conn, v, through)                       # compute first
@@ -271,10 +335,10 @@ def forward_pass(conn, now=None, log=print):
 
 # ------------------------------------------------------- checks, purge ---
 
-def weekly_checks(conn, latest, now_ts, check_date, log=print):
+def weekly_checks(conn, latest, now_ts, check_date, log=print, grp="crypto"):
     """One check row per live version, then the fixed purge rule. Returns retired ids."""
     rows, retire = [], []
-    for v in live_versions(conn):
+    for v in live_versions(conn, grp):
         f = latest.get(v["id"])
         if f is None:
             continue
@@ -303,8 +367,8 @@ def retire_version(conn, vid, why, when):
     conn.commit()
 
 
-def make_room(conn, latest, now_ts, when, log=print):
-    live = live_versions(conn)
+def make_room(conn, latest, now_ts, when, log=print, grp="crypto"):
+    live = live_versions(conn, grp)
     if len(live) < MAX_LIVE:
         return None
     old = [v for v in live if (now_ts - v["freeze_ts"]) / WEEK >= PURGE_WEEKS and v["id"] in latest]
@@ -317,23 +381,106 @@ def make_room(conn, latest, now_ts, when, log=print):
     return worst["id"]
 
 
+# --------------------------------------------------- promotion screen ---
+
+def excess_returns(path):
+    """Daily excess returns (version minus benchmark) from a forward path."""
+    out, prev = [], (1.0, 1.0)
+    for _, total, _, bench, _ in path:
+        eq, b = 1 + total / 100, 1 + bench / 100
+        out.append((eq / prev[0] - 1 if prev[0] > 0 else 0.0) - (b / prev[1] - 1 if prev[1] > 0 else 0.0))
+        prev = (eq, b)
+    return out
+
+
+def psr_of(rets):
+    """(per-day Sharpe, PSR vs 0) of a return list; (None, None) if it cannot be computed."""
+    n = len(rets)
+    if n < 3:
+        return None, None
+    m = statistics.mean(rets)
+    sd = statistics.pstdev(rets)
+    if sd <= 0:
+        return None, None
+    skew = sum((x - m) ** 3 for x in rets) / n / sd ** 3
+    kurt = sum((x - m) ** 4 for x in rets) / n / sd ** 4
+    sr = m / sd
+    return sr, validation.probabilistic_sharpe(sr, n, skew, kurt, 0.0)
+
+
+def screen_version(conn, v):
+    """The one look, at exactly freeze + 182 days. Returns the screen row (dict)."""
+    look = v["freeze_ts"] + SCREEN_DAYS * DAY
+    path = forward_path(conn, v, look)
+    total, bench, n = path[-1][1], path[-1][3], path[-1][4]
+    sr, psr = psr_of(excess_returns(path))
+    why = []
+    if n < SCREEN_TRADES:
+        why.append(f"{n} trades < {SCREEN_TRADES}")
+    if not total > bench:
+        why.append(f"forward {total:+.2f} % not above hold {bench:+.2f} %")
+    if psr is None or psr < SCREEN_PSR:
+        why.append(f"PSR {'n/a' if psr is None else f'{psr:.3f}'} < {SCREEN_PSR}")
+    return {"version_id": v["id"], "grp": v.get("grp") or "crypto", "look_day": day_of(look), "n_trades": n,
+            "total_pct": total, "bench_pct": bench, "excess_sharpe": sr, "psr": psr, "eligible": int(not why),
+            "reason": "; ".join(why) or "eligible"}
+
+
+def screen_pass(conn, grp="crypto", notify=None, log=print):
+    """Look once at every live version of the group whose 26 weeks are complete
+    and that has no look yet; push for each eligible one (and retry unsent pushes)."""
+    through = last_closed(conn, grp)
+    if through is None:
+        return []
+    done = {r[0] for r in conn.execute("SELECT version_id FROM playbox_screen")}
+    rows = []
+    for v in live_versions(conn, grp):
+        if v["id"] in done or v["freeze_ts"] + SCREEN_DAYS * DAY > through:
+            continue
+        r = screen_version(conn, v)                                     # compute first
+        rows.append(r)
+        log(f"v{v['id']} {grp}: 26-week look on {r['look_day']}: {r['reason']}")
+    at = now_text()
+    for r in rows:
+        conn.execute("INSERT OR IGNORE INTO playbox_screen (version_id, grp, look_day, n_trades, total_pct,"
+                     " bench_pct, excess_sharpe, psr, eligible, reason, notified, done_at)"
+                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                     (r["version_id"], r["grp"], r["look_day"], r["n_trades"], r["total_pct"], r["bench_pct"],
+                      r["excess_sharpe"], r["psr"], r["eligible"], r["reason"], at))
+    conn.commit()
+    if notify is None:
+        import health
+        notify = (lambda title, msg: health.send_ntfy(NTFY_TOPIC, title, msg, priority="high", tags="mag"))
+    for vid, g in conn.execute("SELECT version_id, grp FROM playbox_screen WHERE eligible=1 AND notified=0"
+                               " AND grp=?", (grp,)).fetchall():
+        if notify("StrategyForge playbox", f"playbox eligible: v{vid} {g} — human decision needed"):
+            conn.execute("UPDATE playbox_screen SET notified=1 WHERE version_id=?", (vid,))
+            conn.commit()
+    return rows
+
+
 # ------------------------------------------------------------- rounds ---
 
 def seed_for(round_date):
     return int(hashlib.sha256(f"playbox {round_date}".encode()).hexdigest()[:8], 16)
 
 
-def trials_for(conn, round_date, freeze_ts, live, log=print, n_singles=N_SINGLES, n_combos=N_COMBOS):
+def round_key(grp, date):
+    """crypto keeps part A's plain date; other groups get their own key (and so their own seed)."""
+    return date if grp == "crypto" else f"{date} {grp}"
+
+
+def trials_for(conn, round_date, freeze_ts, live, log=print, n_singles=N_SINGLES, n_combos=N_COMBOS, grp="crypto"):
     """Every trial of the round, computed, nothing written. Deterministic for a
-    round date. Combinations are drawn from the live single versions."""
+    round key. Combinations are drawn from the group's live single versions."""
     live = [v for v in live if v["kind"] == "single"]
     rng = random.Random(seed_for(round_date))
-    hist_start = freeze_ts - HISTORY_DAYS * DAY
+    hist_start = freeze_ts - g_hist(grp) * DAY
     fams = list(FAMILIES)
     out, rets_of = [], {}
     t0 = time.time()
     for k in range(n_singles):
-        fam, pair, tf = rng.choice(fams), rng.choice(PAIRS), rng.choice(sorted(TFS))
+        fam, pair, tf = rng.choice(fams), rng.choice(g_pairs(grp)), rng.choice(g_tfs(grp))
         cfg, ok = single_cfg(fam, pair, tf, rng)
         row = {"trial": k, "kind": "single", "family": fam, "pair": pair, "tf": tf, "cfg": cfg, "members": None,
                "n_trades": 0, "net_pct": None, "sharpe": None, "note": None}
@@ -388,24 +535,26 @@ def best_of(trials):
     return max(scored, key=lambda t: (t["sharpe"], -t["trial"])) if scored else None
 
 
-def do_round(conn, now_ts=None, log=print, n_singles=N_SINGLES, n_combos=N_COMBOS):
-    """The weekly round. Restartable: a round date already done is skipped;
-    trials are deterministic and written with INSERT OR IGNORE."""
+def do_round(conn, now_ts=None, log=print, n_singles=N_SINGLES, n_combos=N_COMBOS, grp="crypto", notify=None):
+    """The weekly round of one group. Restartable: a round key already done is
+    skipped; trials are deterministic and written with INSERT OR IGNORE."""
     now_ts = int(now_ts or time.time())
-    round_date = day_of(now_ts)
+    check_date = day_of(now_ts)
+    round_date = round_key(grp, check_date)
     if conn.execute("SELECT done_at FROM playbox_rounds WHERE round_date=? AND done_at IS NOT NULL",
                     (round_date,)).fetchone():
         log(f"round {round_date} already done")
         return None
-    freeze_ts = last_closed_hour(conn)
+    freeze_ts = last_closed(conn, grp)
     if freeze_ts is None:
-        raise SystemExit("no candles")
-    latest = forward_pass(conn, log=log)
-    weekly_checks(conn, latest, now_ts, round_date, log=log)
-    live = live_versions(conn)
+        raise SystemExit(f"no candles for group {grp}")
+    latest = forward_pass(conn, log=log, grp=grp)
+    screen_pass(conn, grp, notify=notify, log=log)                              # the look comes before any purge
+    weekly_checks(conn, latest, now_ts, check_date, log=log, grp=grp)
+    live = live_versions(conn, grp)
     log(f"round {round_date}: freeze {iso(freeze_ts)}, {len(live)} live, {n_singles} singles + {n_combos} combinations")
     trials = trials_for(conn, round_date, freeze_ts, live, log=log, n_singles=n_singles,
-                        n_combos=n_combos)                                      # compute first
+                        n_combos=n_combos, grp=grp)                             # compute first
     best = best_of(trials)
     rows = [(round_date, t["trial"], t["kind"], t["family"], t["pair"], t["tf"],
              json.dumps(t["cfg"], sort_keys=True) if t["cfg"] else None,
@@ -419,25 +568,27 @@ def do_round(conn, now_ts=None, log=print, n_singles=N_SINGLES, n_combos=N_COMBO
     if best is None:
         note = "no trial met the criterion: no new version this week"
     else:
-        make_room(conn, latest, now_ts, round_date, log=log)
-        if len(live_versions(conn)) >= MAX_LIVE:
+        make_room(conn, latest, now_ts, check_date, log=log, grp=grp)
+        if len(live_versions(conn, grp)) >= MAX_LIVE:
             note = f"{MAX_LIVE} live and none old enough to retire: no new version this week"
         else:
             total = conn.execute("SELECT COUNT(*) FROM playbox_trials").fetchone()[0]
             cur = conn.execute(
                 "INSERT INTO playbox_versions (round_date, trial, kind, family, pair, tf, cfg_json, members,"
-                " hist_start_ts, freeze_ts, hist_sharpe, hist_trades, code_hash, trials_round, trials_total, status)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live')",
+                " hist_start_ts, freeze_ts, hist_sharpe, hist_trades, code_hash, trials_round, trials_total, status,"
+                " grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?)",
                 (round_date, best["trial"], best["kind"], best["family"], best["pair"], best["tf"],
                  json.dumps(best["cfg"], sort_keys=True) if best["cfg"] else None,
-                 json.dumps(best["members"]) if best["members"] else None, freeze_ts - HISTORY_DAYS * DAY,
-                 freeze_ts, best["sharpe"], best["n_trades"], code_hash(), len(trials), total))
+                 json.dumps(best["members"]) if best["members"] else None,
+                 freeze_ts - g_hist(grp) * DAY,
+                 freeze_ts, best["sharpe"], best["n_trades"], code_hash(), len(trials), total, grp))
             vid = cur.lastrowid
             conn.commit()
     scored = sum(1 for t in trials if t["sharpe"] is not None)
-    conn.execute("INSERT OR REPLACE INTO playbox_rounds VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    conn.execute("INSERT OR REPLACE INTO playbox_rounds (round_date, freeze_ts, seed, n_trials, n_scored,"
+                 " best_trial, version_id, note, done_at, grp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  (round_date, freeze_ts, seed_for(round_date), len(trials), scored,
-                  best["trial"] if best else None, vid, note, now_text()))
+                  best["trial"] if best else None, vid, note, now_text(), grp))
     conn.commit()
     log(f"round {round_date}: {scored} of {len(trials)} trials scored; "
         + (f"v{vid} frozen (trial {best['trial']}, {best['kind']}, Sharpe {best['sharpe']:.2f} on history)"
@@ -446,6 +597,10 @@ def do_round(conn, now_ts=None, log=print, n_singles=N_SINGLES, n_combos=N_COMBO
 
 
 # ------------------------------------------------------------- report ---
+
+def has_grp(conn):
+    return "grp" in [r[1] for r in conn.execute("PRAGMA table_info(playbox_versions)")]
+
 
 def sign_test_p(k, n):
     """Two-sided exact binomial p for k successes of n at 1/2."""
@@ -457,13 +612,18 @@ def sign_test_p(k, n):
 
 def improving(conn):
     """Each version vs its predecessor on the window both ran."""
+    g = "COALESCE(grp, 'crypto')" if has_grp(conn) else "'crypto'"     # before part C's first run, no grp column
     vs = [dict(zip([c[0] for c in cur.description], r)) for cur in [conn.execute(
-        "SELECT id, freeze_ts, retired_at FROM playbox_versions ORDER BY id")] for r in cur.fetchall()]
+        f"SELECT id, freeze_ts, retired_at, {g} AS grp FROM playbox_versions ORDER BY id")]
+          for r in cur.fetchall()]
     path = {}
     for vid, d, total in conn.execute("SELECT version_id, day, total_pct FROM playbox_forward ORDER BY day"):
         path.setdefault(vid, {})[d] = total
     pairs = []
-    for prev, cur in zip(vs, vs[1:]):
+    by_grp = {}
+    for v in vs:
+        by_grp.setdefault(v["grp"], []).append(v)
+    for prev, cur in [p for g in by_grp.values() for p in zip(g, g[1:])]:
         a, b = path.get(prev["id"], {}), path.get(cur["id"], {})
         start = day_of(cur["freeze_ts"])
         days = sorted(set(a) & set(b))
@@ -484,6 +644,7 @@ def panel(conn):
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='playbox_versions'").fetchone():
         return {"label": LABEL, "versions": [], "rounds": [], "trials_total": 0, "improving": None,
                 "missing": "no round yet: the playbox job runs Sundays 20:00 UTC"}
+    has_screen = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name='playbox_screen'").fetchone())
     cur = conn.execute("SELECT * FROM playbox_versions ORDER BY id")
     cols = [c[0] for c in cur.description]
     vs = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -494,10 +655,19 @@ def panel(conn):
         v["excess_pct"] = (f[1] - f[2]) if f else None
         v["cfg"] = json.loads(v.pop("cfg_json")) if v.get("cfg_json") else None
         v["members"] = json.loads(v["members"]) if v["members"] else None
+        v["grp"] = v.get("grp") or "crypto"
+        sc = conn.execute("SELECT look_day, eligible, reason, psr FROM playbox_screen WHERE version_id=?",
+                          (v["id"],)).fetchone() if has_screen else None
+        v["screen"] = (dict(zip(("look_day", "eligible", "reason", "psr"), sc)) if sc else
+                       {"look_day": day_of(v["freeze_ts"] + SCREEN_DAYS * DAY), "eligible": None, "reason": None,
+                        "psr": None})
     vs.sort(key=lambda v: (v["status"] != "live", -(v["excess_pct"] if v["excess_pct"] is not None else -1e9)))
     rounds = [dict(zip(("round_date", "n_trials", "n_scored", "version_id", "note"), r)) for r in conn.execute(
         "SELECT round_date, n_trials, n_scored, version_id, note FROM playbox_rounds ORDER BY round_date DESC LIMIT 12")]
-    return {"label": LABEL, "versions": vs, "rounds": rounds,
+    return {"label": LABEL, "versions": vs, "rounds": rounds, "groups": list(GROUPS),
+            "screen_rule": (f"One look per version at {SCREEN_DAYS} days after its freeze: eligible with at least "
+                            f"{SCREEN_TRADES} forward trades, a forward return above holding, and PSR of daily excess "
+                            f"returns of at least {SCREEN_PSR}. Eligible is a screen, not evidence."),
             "trials_total": conn.execute("SELECT COUNT(*) FROM playbox_trials").fetchone()[0],
             "live": sum(v["status"] == "live" for v in vs), "retired": sum(v["status"] == "retired" for v in vs),
             "improving": improving(conn)}
@@ -533,6 +703,7 @@ def main_cli(argv=None):
     g.add_argument("--round", action="store_true")
     g.add_argument("--forward", action="store_true")
     g.add_argument("--report", action="store_true")
+    ap.add_argument("--group", choices=sorted(GROUPS), help="one group only (default: every group)")
     a = ap.parse_args(argv)
     if a.report:
         conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=60)
@@ -542,11 +713,20 @@ def main_cli(argv=None):
     ensure_tables(plain)
     plain.close()
     conn = fenced(sqlite3.connect(DB_PATH, timeout=60))
-    if a.round:
-        do_round(conn)
-    else:
-        forward_pass(conn)
+    groups = [a.group] if a.group else list(GROUPS)
+    failed = []
+    for grp in groups:                      # one group failing (e.g. stale ETF bars) does not stop the others
+        try:
+            if a.round:
+                do_round(conn, grp=grp)
+            else:
+                forward_pass(conn, grp=grp)
+                screen_pass(conn, grp)
+        except (Exception, SystemExit) as e:  # noqa: BLE001 — reported, and the job exits non-zero
+            failed.append(f"{grp}: {e}")
+            print(f"!! playbox group {grp} failed: {e}")
     print_report(conn)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

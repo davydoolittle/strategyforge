@@ -899,7 +899,7 @@ list rule.
     - **Base-rate features are fixed in the module's docstring.**
     - **The reconstruction reproduces the recorded trade-window lists** for the recorded closes checked on the scratch copy.
 
-### 8m part C — Wider playbox  (owner's request 2026-12-31; written for approval, NOT YET APPROVED)
+### 8m part C — Wider playbox  (owner's request 2026-12-31; approved by the owner as written 2026-12-31)
 
 **Why.** F9-F40 searched history and found nothing that beats drift once trials are counted; every period here has now been looked at. The one clean test is data that does not exist yet. Part A already searches, freezes and judges forward, but on crypto only, with three families, and with no declared rule for when a version has earned a registration. Part C widens the search and fixes that rule now, before any version is scored against it.
 
@@ -910,7 +910,7 @@ list rule.
 
 Playbox trials still do not enter A2's N; they are counted in the playbox ledger.
 
-- [ ] **P17.4 Markets, as separate groups.** Each group has its own weekly round, freeze, ledger, live cap of 26 and section on the panel. Versions in different groups never retire each other.
+- [ ] *(2026-12-31: crypto and etf groups built (C1); nasdaq5m is C2, not built.)* **P17.4 Markets, as separate groups.** Each group has its own weekly round, freeze, ledger, live cap of 26 and section on the panel. Versions in different groups never retire each other.
   - **crypto:** as part A: BTC, ETH, SOL, XRP at 1h, 4h and 1d; 300 trials a week (240 single, 60 combinations).
   - **etf:** the ten research ETFs (`equities.UNIVERSE`) at 1d.
     - Bars come from forge.db `candles`, refreshed by the Sunday jobs. That is not the frozen snapshot, because forward judging needs new bars.
@@ -922,7 +922,7 @@ Playbox trials still do not enter A2's N; they are counted in the playbox ledger
     - an engine source for those bars, with regular-hours sessions and the instruments' costs.
 
     Its trial count and history window are fixed by a timing rehearsal before its first round, written in DECISION_LOG and never changed.
-- [ ] **P17.5 Two new families**, ranges fixed now, drawn uniformly (whole numbers for N, M, H). They are registered for the engine, but no optimizer budget is declared for them, so the optimizer cannot search them.
+- [x] *(2026-12-31: `strategies/donchian.py`, `strategies/revert.py`; the engine gains optional family exit signals and `max_hold_bars`, off for every other family (regression unchanged); `optimizer.check_budget` refuses both.)* **P17.5 Two new families**, ranges fixed now, drawn uniformly (whole numbers for N, M, H). They are registered for the engine, but no optimizer budget is declared for them, so the optimizer cannot search them.
   - **donchian (breakout):**
     - entry: a close beyond the prior N-bar high (long) or low (short), N 10-100;
     - exit: a close beyond the opposite M-bar extreme, M 5-50 with M < N;
@@ -935,7 +935,7 @@ Playbox trials still do not enter A2's N; they are counted in the playbox ledger
     - ATR(14) stop at k = 2-5;
     - direction: long only, or both.
   - No calendar family: F24's one calendar effect was already tested (F25), and a calendar family would re-mine it.
-- [ ] **P17.6 Promotion screen** (fixed now, never tuned):
+- [x] *(2026-12-31: `playbox_screen`, checked in the daily forward pass and the weekly round, before any purge.)* **P17.6 Promotion screen** (fixed now, never tuned):
   - **One look per version,** at exactly 26 weeks (182 days) after its freeze. No earlier look counts, and there is no later second look.
   - **Eligible** if at that look it has:
     - at least 20 forward trades;
@@ -953,7 +953,7 @@ Playbox trials still do not enter A2's N; they are counted in the playbox ledger
     - its playbox record is cited, not counted.
 
     A version that is not eligible cannot be registered from the playbox. Picking from the leaderboard is the selection this rule exists to stop.
-- [ ] **P17.7 Panel.** One section per group, plus an eligibility column: "look on <date>", then "eligible" or "not eligible".
+- [x] *(2026-12-31: one table per group with a 26-week look column. Needs a web restart.)* **P17.7 Panel.** One section per group, plus an eligibility column: "look on <date>", then "eligible" or "not eligible".
 
 **Order.** C1 is P17.4's crypto and etf groups, P17.5, P17.6 and P17.7. C2 is nasdaq5m, with its top-up job and engine source. Each needs a collector rebuild.
 

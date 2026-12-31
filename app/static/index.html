@@ -292,7 +292,7 @@
 
   <section class="wide">
     <h2 data-g="panel_playbox">Playbox — exploration, not evidence <small id="pb-meta">quarantined weekly search, judged only on candles after each freeze (playbox.py)</small></h2>
-    <div class="scroll"><table id="playbox"><thead></thead><tbody></tbody></table></div>
+    <div id="playbox"></div>
     <div id="pb-foot" class="muted"></div>
   </section>
 
@@ -630,21 +630,35 @@ async function loadJourneys() {
 /* ---------------- playbox (P17) ---------------- */
 async function loadPlaybox() {
   let d;
-  try { d = await api("/api/playbox"); } catch (e) { fail($("playbox").tBodies[0], e); return; }
+  try { d = await api("/api/playbox"); } catch (e) { $("playbox").replaceChildren(el("p", { class: "empty" }, String(e))); return; }
   const what = (v) => v.kind === "combo" ? `book of v${(v.members || []).join(" + v")}` : `${v.family} ${v.pair} ${v.tf}`;
   const f = (v, k) => v.forward ? v.forward[k] : null;
-  fillTable($("playbox"), [
-    ["version", (v) => `v${v.id}`, true], ["status", (v) => el("span", { class: "badge " + (v.status === "live" ? "b-soft" : "b-none") }, v.status), true],
-    ["what", what, true], ["frozen", (v) => dateOf(v.freeze_ts), true],
-    ["history Sharpe", (v) => fmt(v.hist_sharpe, 2)],
-    ["forward %", (v) => pct1(f(v, "total_pct"))], ["hold %", (v) => pct1(f(v, "bench_pct"))],
-    ["excess %", (v) => pct1(v.excess_pct)], ["fwd trades", (v) => fmt(f(v, "n_trades"), 0)],
-    ["fwd max dd %", (v) => fmt(f(v, "dd_pct"), 1)], ["note", (v) => v.retired_reason ? `retired ${v.retired_at}: ${v.retired_reason}` : "", true],
-  ], d.versions, d.missing || "no versions yet");
+  const look = (v) => {
+    const sc = v.screen || {};
+    if (sc.eligible === 1) return el("span", { class: "badge b-soft" }, `eligible ${sc.look_day}: human decision`);
+    if (sc.eligible === 0) return el("span", { title: sc.reason || "" }, `not eligible (${sc.look_day})`);
+    return v.status === "live" ? `look on ${sc.look_day}` : "–";
+  };
+  const groups = d.groups || ["crypto"];
+  $("playbox").replaceChildren(...groups.map((g) => {
+    const t = el("table", {}, el("thead"), el("tbody"));
+    const vs = (d.versions || []).filter((v) => (v.grp || "crypto") === g);
+    fillTable(t, [
+      ["version", (v) => `v${v.id}`, true], ["status", (v) => el("span", { class: "badge " + (v.status === "live" ? "b-soft" : "b-none") }, v.status), true],
+      ["what", what, true], ["frozen", (v) => dateOf(v.freeze_ts), true],
+      ["history Sharpe", (v) => fmt(v.hist_sharpe, 2)],
+      ["forward %", (v) => pct1(f(v, "total_pct"))], ["hold %", (v) => pct1(f(v, "bench_pct"))],
+      ["excess %", (v) => pct1(v.excess_pct)], ["fwd trades", (v) => fmt(f(v, "n_trades"), 0)],
+      ["fwd max dd %", (v) => fmt(f(v, "dd_pct"), 1)], ["26-week look", look, true],
+      ["note", (v) => v.retired_reason ? `retired ${v.retired_at}: ${v.retired_reason}` : "", true],
+    ], vs, d.missing || `no ${g} versions yet`);
+    return el("div", {}, el("h3", {}, g === "etf" ? "ETFs (daily)" : "Crypto (1h, 4h, 1d)"), el("div", { class: "scroll" }, t));
+  }));
   const im = d.improving;
   $("pb-foot").textContent = `${d.trials_total} trials in the ledger · ${d.live ?? 0} live, ${d.retired ?? 0} retired`
     + (im && im.n ? ` · beats its predecessor ${im.beat} of ${im.n} (sign test p ${fmt(im.sign_p, 2)})` : " · beats its predecessor: not enough shared forward days yet")
-    + " · history Sharpe is the best of many tries, mostly selection; only forward columns count, and nothing here is a trade.";
+    + " · history Sharpe is the best of many tries, mostly selection; only forward columns count, and nothing here is a trade. "
+    + (d.screen_rule || "");
 }
 
 /* ---------------- research queue (P20.4) ---------------- */
