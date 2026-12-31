@@ -26,6 +26,7 @@ closed family's trials keep counting.
 | B13 | B12 restricted to long events on a day that is up so far (owner's request after F28) | done 2026-12-30 (F29): 0 of 42 pass, gate not met | Second look after F28: Bonferroni over 84 tests (both sets). |
 | B14 | VWAP study on Nasdaq: QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN on 5m SIP bars, both event sets (below) | done 2026-12-30 (F30): 0 of 216 pass; family closed at 300 VWAP tests | Third look at the VWAP idea: Bonferroni over all 300 VWAP tests. The five stocks are today's largest, so they are survivor-biased. |
 | B15 | Crypto cross-sectional momentum (from a Simple Trader reel, Jan 2023 screener example). Hypothesis: among liquid Coinbase USD pairs, the top decile by 1-month return outperforms the universe over the next 1-4 weeks (Liu & Tsyvinski). Optional filter, tested second: entry only on a retest of the broken 20-day high within 1.5%. | queued | Needs: daily bars for all Coinbase USD pairs, delisted ones included (survivorship risk; whether the products API exposes delisted status is still to be checked and noted here), a $ volume floor, a weekly-rebalance paper basket and a declared budget. Not to be built as a discretionary "horizontal line" strategy. The reel's 10%-risk sizing and affiliate funnel are recorded as the reason the source is not treated as evidence. |
+| B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | registered 2026-12-31 (V2_PROMPT 8n, P18.5), run once | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -133,6 +134,70 @@ These are today's winners: the stock results are survivor-biased by construction
 - Anything less is the finding.
 
 **Reporting.** FINDINGS F30, the full 216-row table, whatever it shows.
+
+## B16. POC-retest event study: hypothesis list (declared 2026-12-31, before computing)
+
+The owner's amendment to P18.2 (called P10.2 in the owner's spec), received after F28-F30. The P18.2 run is closed, so this is a new step, P18.5. The owner chose the four open rules on 2026-12-31: the hold rule, the minimum range length, how ADX applies, and the pass bar.
+
+**Data and outcomes** are as in B12:
+- `candles_15m` BTC-USD and ETH-USD, closed bars;
+- event bars from 2025-01-01 00:00 to 2026-12-29 23:45 UTC;
+- ATR = Wilder ATR(14);
+- outcomes d x (close[t+h] / close[t] - 1) at h = 4, 8 and 16 bars, and MFE/MAE over 16 bars in ATR. A horizon is dropped when a bar is missing.
+
+**ADX(14):** Wilder's. +DM and -DM, Wilder-smoothed over 14 bars with TR; DX = 100 x |+DI - -DI| / (+DI + -DI); ADX = Wilder's 14-bar average of DX.
+
+**Consolidation range** for a bar e: the longest window [s, e] that meets all of these:
+- at least 16 bars long;
+- ADX(14) < 20 on every bar of the window;
+- max(high) - min(low) over the window < 3 x ATR(14) at bar e.
+
+**The range at bar t:** among the windows whose end e lies in [t-95, t], the longest one (ties go to the latest end). Its duration is its length in bars.
+
+**Volume profile:**
+- Bins are 20 bps wide (0.002 x the range's lowest low), starting from that low.
+- Each bar's volume is spread uniformly over [low, high], in proportion to its overlap with each bin. A bar with high = low puts all its volume in its own bin.
+- **POC:** the centre of the highest-volume bin. Ties go to the bin nearest the range's midpoint, then to the lower one.
+- **Value area:** grown from the POC, one bin at a time on the side with more volume, until it holds 70 % of the volume. Recorded only, not tested.
+
+**Breakout:**
+- No setup may be active.
+- Take the range at bar t-2. The closes of bars t-1 and t must both be at least 1.0 x their own bar's ATR beyond the same edge.
+- Above the high gives d = +1; below the low gives d = -1.
+- The range and its POC are then frozen.
+
+**Setup life:** the setup ends at the first of:
+- a close beyond the opposite edge of the range;
+- 96 bars after bar t.
+
+New breakouts are looked for only when no setup is active.
+
+**Event (POC retest):** after bar t, the first bar whose near extreme (the low for d = +1, the high for d = -1) comes within 0.15 ATR of the POC: d x (near - POC) <= 0.15 x ATR.
+- **Type:** as in B12, near_miss / touch / penetration, relative to the POC.
+- **Ordinal:** 1 for the first retest. A later retest counts only after a close at least 1.0 ATR beyond the POC in direction d, since the previous retest.
+
+**Recorded per event:**
+- the B12 fields: type, ordinal, penetration in ATR, bars since the breakout, pullback/impulse volume ratio, speed, hour, ATR, close;
+- range duration (bars);
+- breakout impulse: the furthest extreme beyond the edge, in direction d, from bar t-1 to the event bar, in ATR at the event;
+- POC, VAH, VAL;
+- "POC held": no close on the wrong side of the POC within the 16 bars after the event.
+
+**Tests** for each pair and horizon (3 x 3 x 2 = 18), events de-clustered by h bars as in B12:
+
+| | Hypothesis | Test |
+|---|---|---|
+| H8 | Continuation after a POC retest > unconditional | Welch-style z, one-sided. The baseline is every bar of an active setup (from bar t+1 to its end), signed by its direction, with its se taken from every h-th bar. This is H1's construction, so "unconditional" means the breakout's own continuation, without waiting for a retest. |
+| H9 | POC retest vs VWAP touch | Welch, two-sided: POC events against B12's pooled VWAP events (both anchors, all events, de-clustered by h). |
+| H10 | First POC retest > later ones | Welch, one-sided: ordinal 1 against ordinal 2 or more. |
+
+**Pass bar:** Bonferroni over every VWAP-family test, 300 + 18 = 318: p < 0.05 / 318 = 0.000157. H8 and H10 must also have the stated sign.
+
+**Gate:**
+- P18.3 opens only if H8 passes on both pairs at one or more horizons. The family would then use the POC anchor only, since VWAP has failed (F28-F30).
+- H9 and H10 inform the design only. They cannot open the gate.
+
+**Reporting.** FINDINGS F31, whatever it shows. Tables `poc_events` and `poc_tests` in forge.db.
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 
