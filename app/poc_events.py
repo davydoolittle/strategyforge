@@ -96,10 +96,11 @@ def range_lengths(ts, h, l, ax, at):
     return L
 
 
-def range_at(L, t):
-    """(start, end) of the range at bar t: the longest window ending in [t-95, t], ties to the latest end."""
+def range_at(L, t, first=0):
+    """(start, end) of the range at bar t: the longest window ending in [t-95, t], ties to the latest end.
+    first: the earliest allowed end (P18.6: the session's first bar)."""
     best = None
-    for e in range(max(0, t - LOOKBACK + 1), t + 1):
+    for e in range(max(0, first, t - LOOKBACK + 1), t + 1):
         if L[e] and (best is None or L[e] >= best[1] - best[0] + 1):
             best = (e - L[e] + 1, e)
     return best
@@ -160,8 +161,10 @@ def outcomes(ts, h, l, c, i, d, a, poc):
     return out
 
 
-def scan(ts, o, h, l, c, v, lo=None, hi=None):
-    """(events, setup bars [(i, d)]) for one pair."""
+def scan(ts, o, h, l, c, v, lo=None, hi=None, first=None):
+    """(events, setup bars [(i, d)]) for one pair.
+    first (P18.6, stocks): per bar, the index of its session's first bar. When given, a setup ends at the
+    session's close and a breakout's range must end in its own session. None (crypto): no sessions."""
     at, ax = V.atr(h, l, c), adx(h, l, c)
     L = range_lengths(ts, h, l, ax, at)
     lo = V.ts_of(V.WINDOW[0]) if lo is None else lo
@@ -173,7 +176,7 @@ def scan(ts, o, h, l, c, v, lo=None, hi=None):
         in_window = lo <= ts[t] <= hi
         if S is not None:
             d, poc = S["d"], S["poc"]
-            if t > S["t0"] + SETUP_LIFE:
+            if t > S["t0"] + SETUP_LIFE or (first is not None and first[t] != first[S["t0"]]):
                 S = None
             else:
                 if in_window:
@@ -210,7 +213,7 @@ def scan(ts, o, h, l, c, v, lo=None, hi=None):
                 continue
         if t < 2 or at[t - 1] is None or ts[t] - ts[t - 2] != 2 * V.BAR:
             continue
-        R = range_at(L, t - 2)
+        R = range_at(L, t - 2, 0 if first is None else first[t])
         if R is None:
             continue
         s, e = R
@@ -233,7 +236,7 @@ def two_sided(res):
     return res
 
 
-def tests_for(pair, events, bench, vwap_events):
+def tests_for(pair, events, bench, vwap_events, alpha=None):
     rows = []
     vpool = V.pooled(vwap_events)
     for hz in V.HORIZONS:
@@ -251,7 +254,8 @@ def tests_for(pair, events, bench, vwap_events):
         rows.append(("H9", hz, two_sided(V.welch(r, [e[k] for e in V.decluster(vpool, hz)]))))
         rows.append(("H10", hz, V.welch([e[k] for e in ev if e["ordinal"] == 1],
                                         [e[k] for e in ev if e["ordinal"] >= 2])))
-    return [(pair, hy, hz, res, res["p"] is not None and res["p"] < ALPHA and (hy == "H9" or res["stat"] > 0))
+    alpha = ALPHA if alpha is None else alpha
+    return [(pair, hy, hz, res, res["p"] is not None and res["p"] < alpha and (hy == "H9" or res["stat"] > 0))
             for hy, hz, res in rows]
 
 

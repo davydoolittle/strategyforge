@@ -85,6 +85,33 @@ class TestScan(unittest.TestCase):
         self.assertIn(-1, {d for _, d in sb})
 
 
+class TestSessions(unittest.TestCase):
+    def test_setup_ends_at_the_session_close_and_ranges_stay_in_session(self):
+        import poc_nasdaq as PN
+        import vwap_nasdaq as N
+        s = bars(STORY)
+        ev0, sb0 = P.scan(*s, lo=T0, hi=T0 + 900 * len(STORY))
+        cut = 64                                            # a new session starts at bar 64
+        ev1, sb1 = P.scan(*s, lo=T0, hi=T0 + 900 * len(STORY), first=[0] * cut + [cut] * (len(STORY) - cut))
+        self.assertTrue(ev0 and not ev1)                    # the retest at 66 is in the next session
+        self.assertTrue(all(i < cut for i, _ in sb1))
+        ev2, _ = P.scan(*s, lo=T0, hi=T0 + 900 * len(STORY), first=[0] * 61 + [61] * (len(STORY) - 61))
+        self.assertEqual(ev2, [])                           # the range ended in the previous session
+        self.assertAlmostEqual(PN.ALPHA, 0.05 / 372)
+        with N.five_minute_bars():
+            day = 1751808600                                # 2025-07-06 13:30 UTC = 09:30 New York
+            self.assertEqual(PN.session_firsts([day, day + 300, day + 86400]), [0, 0, 2])
+
+    def test_gate_needs_qqq_and_three_stocks(self):
+        import poc_nasdaq as PN
+        rows = [("QQQ", "H8", 8, {"stat": 4.0}, True)] + \
+               [(x, "H8", 8, {"stat": 1.0}, False) for x in ("AAPL", "MSFT", "NVDA")] + \
+               [(x, "H8", 8, {"stat": -1.0}, False) for x in ("GOOGL", "AMZN")]
+        self.assertEqual(PN.gate(rows), {8: True})
+        rows[3] = ("NVDA", "H8", 8, {"stat": -0.2}, False)
+        self.assertEqual(PN.gate(rows), {8: False})
+
+
 class TestRows(unittest.TestCase):
     def test_eighteen_rows_and_signs(self):
         s = bars(STORY)

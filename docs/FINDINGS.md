@@ -6,6 +6,86 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F32. POC retest on Nasdaq (P18.6; QQQ and the 5 largest Nasdaq stocks, 5m SIP bars 2016-2026): 0 of 54 pass; QQQ's H8 fails
+
+*(2026-12-31, the owner's request after F31. Declared in RESEARCH_BACKLOG B17 before computing. `poc_nasdaq.py --run`, which uses poc_events.py's B16 rules in bars; table `poc_tests_nasdaq`.)*
+
+**What was tested.**
+- **Rules:** B16's, unchanged in bars, on B14's 5-minute SIP bars. Ranges, breakouts and setups stay inside one regular session, and a setup ends at the close.
+- **Events:** 222-280 POC retests per symbol over 11 years, 173-230 of them first retests. A whole range, breakout and retest seldom fits in one session.
+- **Pass bar:** p < 0.05 / 372, counting every test in the family.
+
+**Result.** 0 of 54 pass.
+- **6 of 54 are untestable:** H10 at +16 bars on every symbol, where at most one later retest has an outcome before the close. They count as tests in the family's N all the same.
+- **H8 (POC retest > the setup's own continuation).** For QQQ: +4: -2.29 vs -0.04 bp (p 0.69), +8: +1.77 vs +0.09 bp (p 0.39), +16: +2.94 vs +0.97 bp (p 0.42).
+  - 10 of 18 H8 rows have the stated sign.
+  - The smallest p in the table is MSFT H8 at +16 bars, p 0.030 (n 54). That is about 226 times the bar.
+  - At +16 bars only 54-68 events per symbol have an outcome before the close.
+- **H9 (POC vs VWAP, two-sided)** and **H10 (first retest > later)** have nothing near the bar either. H10's later-retest groups are only 10-27 events per symbol at +4 and +8 bars.
+
+**What it means.** On Nasdaq's ETF and its five largest stocks, a return to the breakout range's POC is followed by about what the breakout already earns. The crypto pattern (retests doing worse, F31) is not repeated, and neither is any edge.
+
+**Consequence.**
+- The B17 gate is not met, so no equity proposal is made.
+- The family (VWAP and POC anchors) closes at 372 tests with no pass. Reopening it needs a written case and a new registration, with all 372 counted.
+
+| hyp | symbol | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H8 | AAPL | 4 | 181 | 12559 | +0.63 | +0.48 | +0.059 | 0.476 | fail |
+| H8 | AAPL | 8 | 125 | 10049 | +5.71 | +0.25 | +1.061 | 0.144 | fail |
+| H8 | AAPL | 16 | 68 | 5916 | +13.90 | -0.33 | +1.734 | 0.0415 | fail |
+| H8 | AMZN | 4 | 180 | 11658 | +2.52 | +0.04 | +0.800 | 0.212 | fail |
+| H8 | AMZN | 8 | 131 | 9268 | +6.17 | -0.08 | +1.014 | 0.155 | fail |
+| H8 | AMZN | 16 | 64 | 5479 | +11.43 | +0.34 | +0.803 | 0.211 | fail |
+| H8 | GOOGL | 4 | 178 | 11710 | -2.04 | -0.18 | -0.776 | 0.781 | fail |
+| H8 | GOOGL | 8 | 134 | 9437 | -0.19 | -0.12 | -0.016 | 0.506 | fail |
+| H8 | GOOGL | 16 | 66 | 5604 | +0.30 | +0.25 | +0.006 | 0.498 | fail |
+| H8 | MSFT | 4 | 163 | 11094 | -2.32 | +0.02 | -0.872 | 0.809 | fail |
+| H8 | MSFT | 8 | 124 | 8814 | -0.32 | -0.25 | -0.018 | 0.507 | fail |
+| H8 | MSFT | 16 | 54 | 5205 | +12.38 | -0.52 | +1.874 | 0.0304 | fail |
+| H8 | NVDA | 4 | 142 | 10842 | -2.25 | +0.90 | -0.510 | 0.695 | fail |
+| H8 | NVDA | 8 | 100 | 8548 | -2.55 | +1.60 | -0.767 | 0.778 | fail |
+| H8 | NVDA | 16 | 48 | 4947 | -16.64 | +2.00 | -1.336 | 0.909 | fail |
+| H8 | QQQ | 4 | 144 | 11024 | -2.29 | -0.04 | -0.503 | 0.692 | fail |
+| H8 | QQQ | 8 | 98 | 8839 | +1.77 | +0.09 | +0.269 | 0.394 | fail |
+| H8 | QQQ | 16 | 46 | 5248 | +2.94 | +0.97 | +0.196 | 0.422 | fail |
+| H9 | AAPL | 4 | 181 | 4518 | +0.63 | -0.17 | +0.299 | 0.766 | fail |
+| H9 | AAPL | 8 | 125 | 3693 | +5.71 | +0.35 | +1.058 | 0.292 | fail |
+| H9 | AAPL | 16 | 68 | 2647 | +13.90 | -0.20 | +1.787 | 0.0783 | fail |
+| H9 | AMZN | 4 | 180 | 4279 | +2.52 | -0.05 | +0.831 | 0.407 | fail |
+| H9 | AMZN | 8 | 131 | 3503 | +6.17 | -0.03 | +1.018 | 0.311 | fail |
+| H9 | AMZN | 16 | 64 | 2553 | +11.43 | +0.19 | +0.829 | 0.41 | fail |
+| H9 | GOOGL | 4 | 178 | 4502 | -2.04 | -0.35 | -0.711 | 0.478 | fail |
+| H9 | GOOGL | 8 | 134 | 3629 | -0.19 | -0.45 | +0.055 | 0.956 | fail |
+| H9 | GOOGL | 16 | 66 | 2653 | +0.30 | +0.15 | +0.018 | 0.985 | fail |
+| H9 | MSFT | 4 | 163 | 4516 | -2.32 | +0.09 | -0.904 | 0.367 | fail |
+| H9 | MSFT | 8 | 124 | 3666 | -0.32 | -0.28 | -0.009 | 0.992 | fail |
+| H9 | MSFT | 16 | 54 | 2644 | +12.38 | +0.15 | +1.940 | 0.0575 | fail |
+| H9 | NVDA | 4 | 142 | 4255 | -2.25 | +0.27 | -0.409 | 0.683 | fail |
+| H9 | NVDA | 8 | 100 | 3506 | -2.55 | +1.88 | -0.842 | 0.402 | fail |
+| H9 | NVDA | 16 | 48 | 2559 | -16.64 | +3.68 | -1.546 | 0.129 | fail |
+| H9 | QQQ | 4 | 144 | 4596 | -2.29 | +0.10 | -0.535 | 0.593 | fail |
+| H9 | QQQ | 8 | 98 | 3735 | +1.77 | +0.03 | +0.282 | 0.779 | fail |
+| H9 | QQQ | 16 | 46 | 2714 | +2.94 | -0.23 | +0.329 | 0.743 | fail |
+| H10 | AAPL | 4 | 153 | 28 | +0.68 | +0.38 | +0.054 | 0.479 | fail |
+| H10 | AAPL | 8 | 112 | 13 | +6.43 | -0.50 | +0.658 | 0.259 | fail |
+| H10 | AAPL | 16 | 67 | 1 | +13.96 | +9.28 | – | – | n/a |
+| H10 | AMZN | 4 | 153 | 27 | +3.21 | -1.45 | +0.724 | 0.236 | fail |
+| H10 | AMZN | 8 | 121 | 10 | +7.38 | -8.48 | +1.555 | 0.0663 | fail |
+| H10 | AMZN | 16 | 63 | 1 | +11.48 | +8.06 | – | – | n/a |
+| H10 | GOOGL | 4 | 147 | 31 | -2.06 | -1.94 | -0.022 | 0.509 | fail |
+| H10 | GOOGL | 8 | 120 | 14 | +1.68 | -16.24 | +1.038 | 0.158 | fail |
+| H10 | GOOGL | 16 | 65 | 1 | -0.04 | +22.48 | – | – | n/a |
+| H10 | MSFT | 4 | 132 | 31 | -1.71 | -4.94 | +0.461 | 0.324 | fail |
+| H10 | MSFT | 8 | 111 | 13 | -0.79 | +3.70 | -0.317 | 0.622 | fail |
+| H10 | MSFT | 16 | 53 | 1 | +12.60 | +0.73 | – | – | n/a |
+| H10 | NVDA | 4 | 115 | 27 | +5.15 | -33.76 | +1.473 | 0.0761 | fail |
+| H10 | NVDA | 8 | 89 | 11 | +0.21 | -24.89 | +1.847 | 0.0428 | fail |
+| H10 | NVDA | 16 | 48 | 0 | -16.64 | – | – | – | n/a |
+| H10 | QQQ | 4 | 120 | 24 | +1.18 | -19.63 | +0.940 | 0.178 | fail |
+| H10 | QQQ | 8 | 87 | 11 | +4.20 | -17.47 | +1.438 | 0.0852 | fail |
+| H10 | QQQ | 16 | 45 | 1 | +3.38 | -16.84 | – | – | n/a |
+
 ## F31. POC retest after a consolidation breakout (P18.5, the owner's second anchor): 0 of 18 pass; H8 fails on both pairs, and the retests do worse than the breakout itself
 
 *(2026-12-31, the owner's amendment to P18.2. Declared in RESEARCH_BACKLOG B16 before computing. `poc_events.py --run`; tables `poc_events` and `poc_tests`.)*
