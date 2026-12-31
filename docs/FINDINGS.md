@@ -6,6 +6,58 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F35. S&P 100 breadth gauge (P7.12): its standalone record, and what it changes in the crash composite
+
+*(2026-12-31, the owner's P7.12 spec; dashboard context, not a test and not a trading rule. `crash_risk.py`, table `breadth_sp100`, refreshed by the daily market-context job. It replaces the proposed death-cross gauge, which was never built.)*
+
+**The series.**
+- **Measure:** the share of today's S&P 100 members (101 symbols with both Alphabet classes) closing above their own 200-day SMA, with the share above the 50-day beside it.
+- **Eligibility:** a member counts once it has that many closes. A day counts once at least 80 members do.
+- **Coverage:** the tracker's Alpaca bars start 2016-01-04, so the series starts **2016-10-17**. It does not cover 2000 or 2008.
+- **Survivor bias:** today's members are used for the whole history. Companies that fell out of the index, often after falling, are missing, so past readings are biased upward.
+- **Range:** 4.1 % on 2020-03-16 to 99 %.
+
+**Gauge 10:** "Breadth: % above 200-day".
+- **Zones:** green above 60 %, yellow 40-60 %, red below 40 %. Points are anchored at 85 % (0 points) and 10 % (100 points). Weight 1x.
+- **Also shown:** the % above the 50-day and the 20-session change.
+- **Badges:**
+  - "narrow rally": SPY within 3 % of its 52-week high while breadth is below 50 %;
+  - "washout (< 20%)".
+- **Today (2026-12-29):** 63 % above the 200-day (green), 50 % above the 50-day.
+
+**Standalone record.**
+- **Entry rules:** a first entry into red (below 40 %), or into a washout (below 20 %), counts after 63 sessions without one.
+- **Measures:** SPY's worst fall over the next 12 months (hit at 20 % or more, partial at 10-20 %, false alarm under 10 %), how far SPY already stood below its 12-month high, and SPY's 6-month return.
+
+| entered | breadth | worst fall, next 12 months | class | already down | SPY next 6 months |
+|---|---|---|---|---|---|
+| red 2018-10-29 | 38.9 % | 16.1 % | partial | 9.7 % | +11.5 % |
+| red 2020-02-28 | 31.6 % | 28.3 % | hit | 12.4 % | +18.8 % |
+| red 2022-02-23 | 36.4 % | 22.1 % | hit | 11.7 % | -1.2 % |
+| red 2023-10-26 | 39.4 % | 8.4 % | false alarm | 9.6 % | +24.5 % |
+| red 2025-04-04 | 23.0 % | 8.9 % | false alarm | 17.3 % | +33.7 % |
+| washout 2018-12-20 | 18.9 % | 6.6 % | false alarm | 15.4 % | +20.6 % |
+| washout 2020-03-11 | 19.4 % | 18.2 % | partial | 18.9 % | +25.2 % |
+| washout 2022-06-14 | 19.2 % | 16.7 % | partial | 21.5 % | +8.4 % |
+
+- **Median SPY 6-month return:** +18.8 % after entering red, and +20.6 % after a washout.
+- **Red entries:** 2 hits, 1 partial and 2 false alarms in five.
+- **Lateness:** every entry came with SPY already 10-17 % below its high. Breadth turns weak during a decline, not well before it.
+- **Washouts:** all three came near lows. 2020's came 8 sessions before the bottom, and 2022's four months before the October low.
+- **Sample size:** eight episodes in ten survivor-biased years is a description, not evidence of anything.
+
+**The composite with ten gauges.**
+- **Rule:** the same as before (7 of the gauges must be published), now 7 of 10. Before 2016-10 nothing changes.
+- **Peaks:**
+  - 2000-02 bust: 60.3, unchanged;
+  - 2008 crisis: 72.5, unchanged;
+  - 2020 Covid crash: 63.7 on 2020-03-30 becomes **66.4 on 2020-03-27**;
+  - 2022 bear market: 42.3 on 2022-07-13 becomes **46.8 on 2022-10-07**.
+- **Alarms above 65:** 2008-10-06 (hit), then 2020-03-23 (false alarm, at the low). Before, the second alarm was 2020-05-11, also a false alarm.
+- **Alarms above 50:** as before, plus one new **false alarm on 2023-10-27** (50.1; the next 12 months' worst fall was 8.4 %). 2020-03-06 is still a hit.
+- **What it means:** breadth makes the composite louder in real declines (2020, 2022), and once it cried wolf (2023-10).
+- **Today:** 26.6, normal.
+
 ## F34. Liquidity-sweep event ledger (P19.1): 0 of 590 pass; H1 fails on every series, so the P19.2 gate is shut
 
 *(2026-12-31, Phase 19's P19.1, the owner's spec; the owner's go was "use your recommendations". Every rule was declared in RESEARCH_BACKLOG B18 before computing, including one data amendment made before any result was seen. `sweep_events.py --run`; tables `sweep_events` and `sweep_tests`.)*
@@ -1317,7 +1369,7 @@ parameter, pass rule or trade count changes.*
 
 ## F26. Crash-risk composite: what it would have said
 
-*2026-12-02, revised 2026-12-13 and 2026-12-15 (funding spread sources, below).
+*2026-12-02, revised 2026-12-13 and 2026-12-15 (funding spread sources, below). Revised again 2026-12-31: a tenth gauge, S&P 100 breadth, is now in the composite; the new peaks and alarm table are in F35, and the numbers below are the nine-gauge version.
 P7.11 (3)+(4), owner's spec; dashboard context, not a test and not a trading
 rule. Computed by `app/crash_risk.py` from the stored series, on every trading
 day 1997-01-02 to 2026-12-14 (7,565 days) where at least 7 of the 9 indicators

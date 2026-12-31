@@ -47,7 +47,7 @@ class TestZones(unittest.TestCase):
 
     def test_weights(self):
         self.assertEqual({k for k, v in C.INDICATORS.items() if v[5] == 2}, {"hy_oas", "stlfsi4", "t10y2y", "sahm"})
-        self.assertEqual(C.ORDER, ["t10y2y", "cape", "breadth", "neworder", "hy_oas", "funding", "stlfsi4", "vix", "sahm"])
+        self.assertEqual(C.ORDER, ["t10y2y", "cape", "breadth", "neworder", "hy_oas", "funding", "stlfsi4", "vix", "sahm", "breadth200"])
 
 
 class TestPoints(unittest.TestCase):
@@ -112,7 +112,7 @@ class TestComposite(unittest.TestCase):
         def obs(k, v):                                                 # published exactly on that day
             return [(later - timedelta(days=C.INDICATORS[k][6]), v)]
         vals = {"t10y2y": 0.25, "cape": 27.0, "breadth": -2.5, "hy_oas": 4.25, "funding": 0.25,
-                "stlfsi4": 0.5, "vix": 23.0, "sahm": 0.40}             # each at its yellow mid-point = 50 points
+                "stlfsi4": 0.5, "vix": 23.0, "sahm": 0.40, "breadth200": 50.0}   # each at its yellow mid-point = 50 points
         data = {k: obs(k, v) for k, v in vals.items()}
         data["neworder"] = []
         specs = {k: C.spec(k, data[k] if k == "neworder" else None) for k in C.ORDER}
@@ -128,9 +128,9 @@ class TestComposite(unittest.TestCase):
         data["vix"] = obs("vix", 23.0)
         data["stlfsi4"] = obs("stlfsi4", 5.0)                          # a 2x indicator to 100
         sc_st = comp()[0]
-        self.assertAlmostEqual(sc_vix, 50 + 50 / 12)                   # weights 4x2 + 5x1 = 13; 12 without neworder
-        self.assertAlmostEqual(sc_st, 50 + 100 / 12)
-        data["cape"], data["breadth"] = [], []                         # 6 of 9: no composite
+        self.assertAlmostEqual(sc_vix, 50 + 50 / 13)                   # weights 4x2 + 6x1 = 14; 13 without neworder
+        self.assertAlmostEqual(sc_st, 50 + 100 / 13)
+        data["cape"], data["breadth"], data["breadth200"] = [], [], []    # 6 of 10: no composite
         self.assertIsNone(comp()[0])
         data["cape"] = obs("cape", 27.0)
         data["vix"] = [(later - timedelta(days=11), 23.0)]             # too old: missing
@@ -219,7 +219,8 @@ class TestFundingFallback(unittest.TestCase):
 
     def test_stale_funding_leaves_the_score(self):
         day = date(2026, 6, 1)
-        vals = {"t10y2y": 0.25, "cape": 27.0, "breadth": -2.5, "hy_oas": 4.25, "stlfsi4": 0.5, "vix": 23.0, "sahm": 0.40}
+        vals = {"t10y2y": 0.25, "cape": 27.0, "breadth": -2.5, "hy_oas": 4.25, "stlfsi4": 0.5, "vix": 23.0, "sahm": 0.40,
+                "breadth200": 50.0}
         data = {k: [(day - timedelta(days=C.INDICATORS[k][6]), v)] for k, v in vals.items()}
         data["neworder"], data["funding"], data["funding_sofr"] = [], [], []
         specs = {k: C.spec(k, data[k] if k == "neworder" else None) for k in C.ORDER}
@@ -229,6 +230,75 @@ class TestFundingFallback(unittest.TestCase):
         sc2, _, missing2 = C.composite_on(data, day, specs, pubs, {"value": 0.25})    # mid-yellow: 50 points
         self.assertEqual(missing2, ["neworder"])
         self.assertAlmostEqual(sc2, 50.0)
+
+
+class TestBreadth200(unittest.TestCase):
+    """P7.12: % of S&P 100 members above their 200- / 50-day SMA, zones, badges, the standalone record."""
+
+    def db(self, paths):
+        import sqlite3
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE candles (pair TEXT, ts INTEGER, open REAL, high REAL, low REAL, close REAL,"
+                     " volume REAL, PRIMARY KEY (pair, ts))")
+        conn.execute("CREATE TABLE sp100_members (symbol TEXT PRIMARY KEY, name TEXT, sector TEXT, source TEXT,"
+                     " first_seen TEXT, last_seen TEXT, active INTEGER NOT NULL DEFAULT 1)")
+        t0 = 1451606400
+        for sym, closes in paths.items():
+            conn.execute("INSERT INTO sp100_members (symbol, active) VALUES (?, 1)", (sym,))
+            conn.executemany("INSERT INTO candles VALUES (?, ?, ?, ?, ?, ?, 1)",
+                             [(sym, t0 + 86400 * i, c, c, c, c) for i, c in enumerate(closes)])
+        return conn
+
+    def test_counts_need_the_sma_history(self):
+        up = [100 + i for i in range(260)]
+        down = [400 - i for i in range(260)]
+        conn = self.db({"UP": up, "DN": down, "NEW": [50.0] * 60})
+        rows = C.compute_breadth(conn)
+        last = rows[-1]
+        self.assertEqual(last[1:], (2, 1, 2, 1))           # 200-day and 50-day: UP and DN count, UP above
+        self.assertEqual(rows[59][3:], (3, 1))              # day 59: NEW has its 50 closes (flat: not above)
+        self.assertEqual(rows[198][1], 0)                  # nobody has 200 closes yet
+        self.assertEqual(rows[199][1], 2)
+        C.BREADTH_MIN_MEMBERS, old = 2, C.BREADTH_MIN_MEMBERS
+        try:
+            C.store_breadth(conn, rows)
+            b2, b5 = C.stored_breadth(conn)
+        finally:
+            C.BREADTH_MIN_MEMBERS = old
+        self.assertAlmostEqual(b2[-1][1], 50.0)
+        self.assertAlmostEqual(b5[-1][1], 50.0)
+
+    def test_zones_and_points(self):
+        sp = C.spec("breadth200")
+        self.assertEqual([C.zone("breadth200", v, sp) for v in (60.1, 60.0, 40.0, 39.9)], ["green", "yellow", "yellow", "red"])
+        self.assertAlmostEqual(C.points("breadth200", 50.0, sp), 50.0)
+        self.assertEqual(sp[5], 1)                          # weight 1x
+
+    def test_badges(self):
+        days = [date(2026, 1, 1) + timedelta(days=i) for i in range(300)]
+        spy = [(d, 100.0 + 0.1 * i) for i, d in enumerate(days)]            # at its high
+        data = {"breadth200": [(d, 45.0) for d in days], "breadth50": [(d, 55.0) for d in days]}
+        x = C.breadth_extras(data, spy, days[-1])
+        self.assertTrue(x["narrow_rally"])
+        self.assertFalse(x["washout"])
+        self.assertEqual((x["pct50"], x["change_20"]), (55.0, 0.0))
+        spy[-1] = (days[-1], 90.0)                                          # 10% off the high
+        self.assertFalse(C.breadth_extras(data, spy, days[-1])["narrow_rally"])
+        data["breadth200"][-1] = (days[-1], 15.0)
+        self.assertTrue(C.breadth_extras(data, spy, days[-1])["washout"])
+
+    def test_record_rearms_after_three_months(self):
+        days = [date(2018, 1, 1) + timedelta(days=i) for i in range(700)]
+        spy = [(d, 100.0) for d in days]
+        spy[50:80] = [(d, 75.0) for d, _ in spy[50:80]]                     # a 25% fall after the first entry
+        v = [50.0] * 700
+        for i in list(range(40, 45)) + list(range(60, 62)) + list(range(300, 302)):
+            v[i] = 35.0
+        rec = C.breadth_record(list(zip(days, v)), spy, 40.0)
+        self.assertEqual([r["date"] for r in rec], [days[40].isoformat(), days[300].isoformat()])   # 60 is too soon
+        self.assertEqual(rec[0]["class"], "hit")
+        self.assertEqual(rec[1]["class"], "false alarm")
+        self.assertAlmostEqual(rec[1]["fwd_6m"], 0.0)
 
 
 class TestPanel(unittest.TestCase):

@@ -1,10 +1,10 @@
 """
-P7.11 systemic crash-risk panel: nine published stress indicators, each in a
+P7.11 systemic crash-risk panel: ten stress indicators (nine published, one computed here), each in a
 green / yellow / red zone by fixed conventional thresholds, and (P7.11 (3)) a
 0-100 composite. Context only: no strategy reads it, and nothing here names an
 instrument to buy or sell. Weights and thresholds are conventions, not fitted.
 
-The nine, in display order (series stored by market_context.py in `context`):
+The ten, in display order (series 1-9 stored by market_context.py in `context`; 10 computed here):
 
   1 t10y2y    10-year minus 2-year Treasury yield, %       FRED T10Y2Y, daily
   2 cape      Shiller cyclically adjusted P/E              Shiller ie_data.xls, monthly
@@ -17,6 +17,9 @@ The nine, in display order (series stored by market_context.py in `context`):
   7 stlfsi4   St. Louis Fed financial stress index         FRED STLFSI4, weekly
   8 vix       VIX close                                    CBOE, daily
   9 sahm      Sahm rule, real-time                         FRED SAHMREALTIME, monthly
+ 10 breadth200  % of today's S&P 100 members closing above their 200-day SMA (P7.12; table
+              breadth_sp100, with the % above the 50-day), daily from the tracker's Alpaca bars.
+              Today's members are used for the whole history, so the past is survivor-biased.
 
 As-of rule: a value counts on a day only once it was published. Daily series
 count from their own date; weekly STLFSI4 from 7 days after its week; the
@@ -48,12 +51,17 @@ INDICATORS = {
     "stlfsi4": ("St. Louis Fed stress index", "STLFSI4", "high_bad", (0.0, 1.0), (-1.5, 5.0), 2, 7, 21, ""),
     "vix": ("VIX", "VIXCLS / CBOE VIX", "high_bad", (18.0, 28.0), (10.0, 60.0), 1, 0, 10, ""),
     "sahm": ("Sahm rule", "SAHMREALTIME", "high_bad", (0.30, 0.50), (0.0, 1.5), 2, 38, 100, ""),
+    "breadth200": ("Breadth: % above 200-day", "S&P 100 members > 200-day SMA", "low_bad", (60.0, 40.0),
+                   (85.0, 10.0), 1, 0, 10, "%"),
 }
 ORDER = list(INDICATORS)
 BREADTH_SESSIONS = 126
 NEWORDER_PCT = (0.40, 0.20)            # green above the 40th percentile, red below the 20th
 NEWORDER_ANCHOR_PCT = (0.90, 0.05)
 UNINVERT_DAYS = 90
+BREADTH_MIN_MEMBERS = 80     # a day counts once >= 80 of today's members have the SMA's history
+NARROW_HIGH, NARROW_BREADTH, WASHOUT = 0.03, 50.0, 20.0
+CHANGE_SESSIONS, FWD_SESSIONS = 20, 126
 
 
 def ensure_tables(conn):
@@ -67,13 +75,14 @@ def ensure_tables(conn):
 # ------------------------------------------------------------- series ---
 
 def raw(conn):
-    """{key: [(observation date, value)]} for the nine, oldest first."""
+    """{key: [(observation date, value)]} for the ten, oldest first."""
     out = {k: M.series(conn, k) for k in ("t10y2y", "cape", "hy_oas", "stlfsi4", "vix", "sahm")}
     cp, tb = dict(M.series(conn, "dcpf3m")), dict(M.series(conn, "dtb3"))
     out["funding"] = sorted((d, cp[d] - tb[d]) for d in cp if d in tb)          # DCPF3M - DTB3
     out["funding_sofr"] = sofr_effr(conn)                                         # SOFR - EFFR
     out["neworder"] = yoy(M.series(conn, "neworder"))
     out["breadth"] = breadth(conn)
+    out["breadth200"], out["breadth50"] = stored_breadth(conn)
     return out
 
 
@@ -94,6 +103,118 @@ def breadth(conn):
     ratio = [(d, r[d] / s[d]) for d in days]
     return [(ratio[i][0], 100.0 * (ratio[i][1] / ratio[i - BREADTH_SESSIONS][1] - 1))
             for i in range(BREADTH_SESSIONS, len(ratio))]
+
+
+def members(conn):
+    """Today's S&P 100 members (tracker.py's table); [] before the tracker has run."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='sp100_members'").fetchone():
+        return []
+    return [r[0] for r in conn.execute("SELECT symbol FROM sp100_members WHERE active=1 ORDER BY symbol")]
+
+
+def compute_breadth(conn, syms=None):
+    """[(day, n200, above200, n50, above50)] from each member's daily closes: a member
+    counts for an SMA on a day once it has that many closes up to and including the day."""
+    syms = members(conn) if syms is None else syms
+    tally = {}
+    for sym in syms:
+        closes = [(M._day(t), c) for t, c in conn.execute(
+            "SELECT ts, close FROM candles WHERE pair=? AND close > 0 ORDER BY ts", (sym,))]
+        run200 = run50 = 0.0
+        for i, (d, c) in enumerate(closes):
+            run200 += c
+            run50 += c
+            if i >= 200:
+                run200 -= closes[i - 200][1]
+            if i >= 50:
+                run50 -= closes[i - 50][1]
+            t = tally.setdefault(d, [0, 0, 0, 0])
+            if i >= 199:
+                t[0] += 1
+                t[1] += c > run200 / 200
+            if i >= 49:
+                t[2] += 1
+                t[3] += c > run50 / 50
+    return [(d, *tally[d]) for d in sorted(tally)]
+
+
+def ensure_breadth_table(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS breadth_sp100 (
+        date TEXT PRIMARY KEY, n200 INTEGER, above200 INTEGER, pct200 REAL, n50 INTEGER, above50 INTEGER,
+        pct50 REAL)""")
+
+
+def store_breadth(conn, rows):
+    ensure_breadth_table(conn)
+    recs = [(d.isoformat(), n2, a2, 100.0 * a2 / n2 if n2 >= BREADTH_MIN_MEMBERS else None,
+             n5, a5, 100.0 * a5 / n5 if n5 >= BREADTH_MIN_MEMBERS else None) for d, n2, a2, n5, a5 in rows]
+    conn.execute("DELETE FROM breadth_sp100")
+    for i in range(0, len(recs), 500):
+        conn.executemany("INSERT INTO breadth_sp100 VALUES (?, ?, ?, ?, ?, ?, ?)", recs[i:i + 500])
+        conn.commit()
+
+
+def stored_breadth(conn):
+    """([(day, % above 200-day)], [(day, % above 50-day)]) from breadth_sp100, oldest first."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='breadth_sp100'").fetchone():
+        return [], []
+    rows = conn.execute("SELECT date, pct200, pct50 FROM breadth_sp100 ORDER BY date").fetchall()
+    return ([(date.fromisoformat(d), a) for d, a, _ in rows if a is not None],
+            [(date.fromisoformat(d), b) for d, _, b in rows if b is not None])
+
+
+def breadth_extras(data, spy, day):
+    """The breadth gauge's extras: % above the 50-day, the 20-session change and the two badges."""
+    b2 = [(d, v) for d, v in data["breadth200"] if d <= day]
+    b5 = [(d, v) for d, v in data["breadth50"] if d <= day]
+    if not b2:
+        return {}
+    v = b2[-1][1]
+    ch = v - b2[-1 - CHANGE_SESSIONS][1] if len(b2) > CHANGE_SESSIONS else None
+    s = [c for d, c in spy if d <= day][-252:]
+    near_high = bool(s) and s[-1] >= (1 - NARROW_HIGH) * max(s)
+    return {"pct50": b5[-1][1] if b5 else None, "change_20": ch,
+            "narrow_rally": near_high and v < NARROW_BREADTH, "washout": v < WASHOUT,
+            "spy_off_high": (1 - s[-1] / max(s)) if s else None}
+
+
+def breadth_record(series, spy, below, rearm=None):
+    """Each first entry below `below` (after REARM_SESSIONS sessions without one), with SPY's
+    worst fall over the next 12 months and its 6-month forward return."""
+    rearm = REARM_SESSIONS if rearm is None else rearm
+    days = [d for d, _ in spy]
+    out, last_i, prev = [], None, None
+    for i, (d, v) in enumerate(series):
+        hit = v < below
+        if hit and (prev is None or prev >= below) and (last_i is None or i - last_i >= rearm):
+            dd, complete = max_drawdown_after(spy, d)
+            k = bisect_right(days, d) - 1
+            fwd = spy[k + FWD_SESSIONS][1] / spy[k][1] - 1 if 0 <= k and k + FWD_SESSIONS < len(spy) else None
+            out.append({"date": d.isoformat(), "value": v, "drawdown_12m": dd, "fwd_6m": fwd,
+                        "already_down": drawdown_before(spy, d),
+                        "class": ("pending" if not complete else "hit" if dd >= HIT else
+                                  "partial" if dd >= PARTIAL else "false alarm")})
+        if hit:
+            last_i = i
+        prev = v
+    return out
+
+
+def _median(xs):
+    xs = sorted(x for x in xs if x is not None)
+    if not xs:
+        return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+
+
+def breadth_summary(data, spy):
+    red = breadth_record(data["breadth200"], spy, INDICATORS["breadth200"][3][1])
+    wash = breadth_record(data["breadth200"], spy, WASHOUT)
+    return {"start": data["breadth200"][0][0].isoformat() if data["breadth200"] else None,
+            "red": red, "washout": wash,
+            "median_fwd_6m_red": _median([r["fwd_6m"] for r in red]),
+            "median_fwd_6m_washout": _median([r["fwd_6m"] for r in wash])}
 
 
 def sofr_effr(conn):
@@ -233,7 +354,7 @@ def uninverted(hist, day):
 
 
 def gauges(conn, day=None, data=None):
-    """Today's nine gauges: value, observation and published dates, zone, points."""
+    """Today's ten gauges: value, observation and published dates, zone, points."""
     day = day or date.today()
     data = data or raw(conn)
     out = []
@@ -251,6 +372,8 @@ def gauges(conn, day=None, data=None):
              "direction": sp[2], "stale": v is None and obs is not None}
         if k == "t10y2y":
             g["uninverted_90d"] = uninverted(data[k], day)
+        if k == "breadth200":
+            g.update(breadth_extras(data, spy_closes(conn), day))
         if k == "funding":
             iso = lambda x: x and {**x, "date": x["date"].isoformat()}   # noqa: E731
             g["source"] = fp["source"]
@@ -265,7 +388,7 @@ def gauges(conn, day=None, data=None):
 #
 # Each indicator's points (0-100, above) weighted 2x for hy_oas, stlfsi4,
 # t10y2y and sahm, 1x for the rest; the weighted mean over the indicators
-# published on that day, on every trading day where at least 7 of the 9 are.
+# published on that day, on every trading day where at least 7 of the 10 are.
 
 MIN_SERIES = 7
 LABELS = ((35, "normal"), (50, "elevated"), (65, "stress"))
@@ -299,8 +422,8 @@ def composite_on(data, day, specs, pubs, fund=None):
             else:
                 pts[k] = p
             continue
-        hist = data[k]
-        kk = bisect_right(pubs[k], day) - 1
+        hist = data.get(k, [])                          # a series not in data counts as missing
+        kk = bisect_right(pubs.get(k, []), day) - 1
         if kk < 0 or (day - pubs[k][kk]).days > INDICATORS[k][7]:
             missing.append(k)
             continue
@@ -320,7 +443,7 @@ def history(conn, data=None):
     calendar) with at least MIN_SERIES indicators published."""
     data = data or raw(conn)
     specs = {k: spec(k, data[k] if k == "neworder" else None) for k in ORDER}
-    pubs = {k: [usable(k, d) for d, _ in data[k]] for k in ORDER}
+    pubs = {k: [usable(k, d) for d, _ in data.get(k, [])] for k in ORDER}
     cal = [d for d, _ in data["vix"]]
     sofr, cp = data.get("funding_sofr", []), data["funding"]
     sd, cd = [d for d, _ in sofr], [d for d, _ in cp]
@@ -410,17 +533,19 @@ def alarms(hist, spy, threshold):
 def calibration(conn, hist):
     spy = spy_closes(conn)
     return {"peaks": peaks(hist), "alarms": {str(t): alarms(hist, spy, t) for t in ALARMS},
-            "first_day": hist[0][0].isoformat() if hist else None}
+            "first_day": hist[0][0].isoformat() if hist else None,
+            "breadth200": breadth_summary(raw(conn), spy)}
 
 
 # -------------------------------------------------------------- panel ---
 
 GAPS = ("The high-yield spread (BAMLH0A0HYM2) exists here only from 2023-12, so the history runs without it; "
-        "breadth (RSP/SPY) starts in 2016. Days with 7 of 9 count.")
+        "breadth (RSP/SPY) starts in 2016, and S&P 100 breadth (% above 200-day) in 2016-10, from today's members "
+        "(survivor-biased). Days with 7 of 10 count.")
 
 
 def panel(conn):
-    """Read-only: the nine gauges today, the latest stored composite, the
+    """Read-only: the ten gauges today, the latest stored composite, the
     computed crash peaks and alarm tables (F26)."""
     have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     out = {"gauges": gauges(conn), "composite": None, "peaks": [], "alarms": {}, "footer": FOOTER, "gaps": GAPS,
@@ -440,12 +565,14 @@ def panel(conn):
             out["peaks"] = [p for p in cal["peaks"] if p.get("peak") is not None]
             out["alarms"] = cal["alarms"]
             out["calibrated_on"] = r[0]
+            out["breadth_record"] = cal.get("breadth200")
     if out["peaks"]:
         out["crash_range_low"] = min(p["peak"] for p in out["peaks"])
     return out
 
 
 def run(conn):
+    store_breadth(conn, compute_breadth(conn))      # P7.12: computed, then written; read back by raw()
     data = raw(conn)
     hist = history(conn, data)                     # compute first, then write
     cal = calibration(conn, hist)

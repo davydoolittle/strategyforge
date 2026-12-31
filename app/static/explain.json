@@ -840,7 +840,7 @@
   "source": "app/crash_risk.py (FRED SAHMREALTIME, monthly from 1959; counted 38 days after its month)"
  },
  "cr_composite": {
-  "what_it_is": "One 0-100 number from the nine gauges: each scores 0-33 in green, 34-66 in yellow, 67-100 in red, and the yield curve, HY spread, stress index and Sahm rule count double. Shown when at least 7 of the 9 are available.",
+  "what_it_is": "One 0-100 number from the ten gauges: each scores 0-33 in green, 34-66 in yellow, 67-100 in red, and the yield curve, HY spread, stress index and Sahm rule count double. Shown when at least 7 of the 10 are available.",
   "traditional_reading": "n/a: it is this project's own blend, not a published index. Weights and thresholds are conventions, not fitted. Under 35 normal, 35-50 elevated, 50-65 stress, over 65 crisis range.",
   "what_the_record_shows": "Computed from 1997 (F26): peaks of 60 (2001), 72 (2008), 64 (2020) and 42 (2022). Above 65 only twice, both after the fall had started. The alarm table below is computed from the stored history each day.",
   "source": "app/crash_risk.py (crash_composite and crash_calibration tables; FINDINGS F26)"
@@ -910,5 +910,11 @@
   "traditional_reading": "n/a",
   "how_to_read_this_panel": "Always green while the page loads. The code id is a short fingerprint of the program files (the containers have no git history); the red Out of date banner says when it differs from the files on disk.",
   "source": "app/web.py"
+ },
+ "cr_breadth200": {
+  "what_it_is": "The share of today's S&P 100 companies whose close is above their own 200-day average, with the share above the 50-day beside it. It shows how many stocks are in an uptrend, not just the biggest ones.",
+  "traditional_reading": "Above 60% healthy, 40-60% mixed, below 40% weak. Under 20% is a washout: such readings have marked lows (2009-03, 2020-03, 2022-10) as well as declines. 'Narrow rally': the index near its high while fewer than half the stocks are in uptrends.",
+  "what_the_record_shows": "Breadth turns before the index's own 50/200-day cross, because stocks slip below their averages one by one while the giants hold the index up; the cross needs months of index weakness. Record below (F35); starts 2016-10, survivor-biased.",
+  "source": "app/crash_risk.py (breadth_sp100; the tracker's Alpaca daily bars for today's S&P 100 members)"
  }
 }

@@ -160,7 +160,7 @@
   </section>
   <div id="codecheck" class="wide codecheck" hidden></div>
   <section class="wide crash-panel">
-    <h2 data-g="panel_crash">Systemic crash risk <small id="crash-meta">nine published stress indicators, context only (crash_risk.py)</small></h2>
+    <h2 data-g="panel_crash">Systemic crash risk <small id="crash-meta">ten stress indicators, context only (crash_risk.py)</small></h2>
     <div id="crash" class="gauges"></div>
     <div id="crash-meter"></div>
     <div id="crash-foot" class="muted"></div>
@@ -1027,9 +1027,10 @@ async function loadAutopsy() {
 
 // ---- P7.11 crash-risk panel (context only) ----
 const CR_NAME = { t10y2y: "yield curve", cape: "CAPE", breadth: "breadth", neworder: "capital goods orders",
-  hy_oas: "HY spread", funding: "funding spread", stlfsi4: "stress index", vix: "VIX", sahm: "Sahm rule" };
+  hy_oas: "HY spread", funding: "funding spread", stlfsi4: "stress index", vix: "VIX", sahm: "Sahm rule",
+  breadth200: "S&P 100 breadth" };
 const crNames = (keys) => keys.map((k) => CR_NAME[k] || k).join(", ");
-const CR_FMT = { t10y2y: 2, cape: 1, breadth: 1, neworder: 1, hy_oas: 2, funding: 2, stlfsi4: 2, vix: 1, sahm: 2 };
+const CR_FMT = { t10y2y: 2, cape: 1, breadth: 1, neworder: 1, hy_oas: 2, funding: 2, stlfsi4: 2, vix: 1, sahm: 2, breadth200: 0 };
 function crFmt(g, v) {
   if (v == null) return "–";
   const d = CR_FMT[g.key] ?? 2, s = v.toFixed(d);
@@ -1072,7 +1073,26 @@ function crDial(points, zone) {
   }
   return svg;
 }
-function crGauge(g) {
+function crBreadthRecord(rec) {
+  // P7.12 (4): the standalone record of S&P 100 breadth, computed from the stored history
+  const wrap = el("div", {});
+  if (!rec) return wrap;
+  const pc = (x) => (x == null ? "–" : (100 * x).toFixed(1) + "%");
+  for (const [key, name] of [["red", "Every first entry into red (below 40%)"], ["washout", "Every washout (below 20%)"]]) {
+    wrap.append(el("h4", {}, name));
+    const rows = rec[key] || [];
+    wrap.append(el("div", { class: "scroll" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...["date", "% above 200-day", "next 12 months: worst fall", "class", "already down", "S&P next 6 months"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, ...(rows.length ? rows.map((r) => el("tr", {}, el("td", {}, r.date), el("td", {}, r.value.toFixed(0) + "%"),
+        el("td", {}, pc(r.drawdown_12m)), el("td", { class: r.class === "hit" ? "" : "muted" }, r.class),
+        el("td", {}, pc(r.already_down)), el("td", {}, pc(r.fwd_6m)))) : [el("tr", {}, el("td", { colspan: 6 }, "never"))])))));
+  }
+  wrap.append(el("p", { class: "muted" }, `Median S&P 500 return over the next 6 months: ${pc(rec.median_fwd_6m_red)} after entering red, ` +
+    `${pc(rec.median_fwd_6m_washout)} after a washout. History starts ${rec.start}, limited by the S&P 100 bars, and uses today's ` +
+    "members throughout (survivor-biased). Hit: a 20% or larger fall within 12 months; partial 10–20%; false alarm under 10%. FINDINGS F35."));
+  return wrap;
+}
+function crGauge(g, d) {
   const meta = [el("div", {}, g.obs_date ? `as of ${g.obs_date}` +
     (g.release_lag_days ? ` · counted from ${g.published} (${g.release_lag_days}-day release lag)` : "") : "no data")];
   meta.push(el("div", {}, `${g.series_id} · weight ${g.weight}×`));
@@ -1085,12 +1105,24 @@ function crGauge(g) {
         x ? ` (${x.date}, ${x.age_td} trading day${x.age_td === 1 ? "" : "s"} old)` : " (none)", used ? " · in use" : ""));
     }
   }
+  if (g.key === "breadth200") {
+    meta.push(el("div", {}, `% above 50-day: ${g.pct50 == null ? "–" : g.pct50.toFixed(0) + "%"}` +
+      ` · 20-session change: ${g.change_20 == null ? "–" : (g.change_20 >= 0 ? "+" : "") + g.change_20.toFixed(0) + " pts"}`));
+  }
   if (g.stale) meta.push(el("div", { class: "err" }, "stale: left out of the score"));
+  const info = g.key !== "breadth200" ? infoBtn("cr_" + g.key, g.title) :
+    el("button", { class: "info", title: "what is this?", on: ["click", async () => {
+      await showExplain("cr_breadth200", g.title);
+      const box = $("explain-pop"), close = box.querySelector("button:last-of-type");
+      if (EXPLAIN && EXPLAIN.cr_breadth200) box.insertBefore(crBreadthRecord(d && d.breadth_record), close);
+    }] }, "i");
   const card = el("div", { class: "gauge " + (g.zone || "") },
-    el("div", { class: "t" }, g.title, infoBtn("cr_" + g.key, g.title)),
+    el("div", { class: "t" }, g.title, info),
     crDial(g.points, g.zone),
     el("div", { class: "v" }, crFmt(g, g.value)),
     el("div", { class: "meta" }, ...meta));
+  if (g.narrow_rally) card.append(el("span", { class: "crbadge", title: "SPY is within 3% of its 52-week high while fewer than half of the S&P 100 are above their 200-day average" }, "narrow rally"));
+  if (g.washout) card.append(el("span", { class: "crbadge", title: "fewer than 20% above their 200-day average: such readings have marked lows (2009-03, 2020-03, 2022-10) as well as declines" }, "washout (< 20%)"));
   if (g.uninverted_90d) card.append(el("span", { class: "crbadge", title: "the 10y − 2y spread crossed from negative to positive in the last 90 days" }, "un-inverted within 90 days"));
   return card;
 }
@@ -1143,7 +1175,7 @@ function crMeter(d) {
   });
   m.append(ticks, el("div", { class: "scale" }, ...[0, 35, 50, 65, 100].map((x) => el("span", {}, x))));
   return el("div", {}, m, el("div", { class: "muted" },
-    `${c.date} · ${c.n_series} of 9 indicators` + (c.missing.length ? ` (missing: ${crNames(c.missing)})` : "") +
+    `${c.date} · ${c.n_series} of 10 indicators` + (c.missing.length ? ` (missing: ${crNames(c.missing)})` : "") +
     ` · under 35 normal, 35–50 elevated, 50–65 stress, over 65 crisis range · history from ${d.since}`));
 }
 // stale-code banner: shown only when the collector or this server runs older code than the share
@@ -1174,7 +1206,7 @@ async function loadCodeCheck() {
 async function loadCrash() {
   let d;
   try { d = await api("/api/crash"); } catch (e) { fail($("crash"), e); return; }
-  $("crash").replaceChildren(...d.gauges.map(crGauge));
+  $("crash").replaceChildren(...d.gauges.map((g) => crGauge(g, d)));
   $("crash-meter").replaceChildren(crMeter(d));
   $("crash-foot").textContent = d.footer;
 }
