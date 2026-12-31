@@ -13,9 +13,6 @@ academic:
   - name: "Kenneth French Data Library: research and factor datasets"
     url: "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
     domains: ["mba.tuck.dartmouth.edu"]
-  - name: "Coin Metrics: cryptocurrency research"
-    url: "https://coinmetrics.io/"
-    domains: ["coinmetrics.io", "www.coinmetrics.io", "docs.coinmetrics.io"]
 # The owner's whitelist (2026-12-31). Each entry: name, url, domains.
 practitioner:
   - name: "AQR Capital Management: Research and Insights"
@@ -24,9 +21,6 @@ practitioner:
   - name: "AQR Capital Management: Research Datasets"
     url: "https://www.aqr.com/Insights/Datasets"
     domains: ["aqr.com", "www.aqr.com"]
-  - name: "Research Affiliates: Research and Publications"
-    url: "https://www.researchaffiliates.com/"
-    domains: ["researchaffiliates.com", "www.researchaffiliates.com"]
   - name: "Man Group: Man Institute insights"
     url: "https://www.man.com/insights"
     domains: ["man.com", "www.man.com"]
@@ -51,9 +45,6 @@ practitioner:
   - name: "Robot Wealth: Quantitative Trading Blog"
     url: "https://robotwealth.com/blog/"
     domains: ["robotwealth.com", "www.robotwealth.com"]
-  - name: "QuantStart: Research Articles"
-    url: "https://www.quantstart.com/articles/"
-    domains: ["quantstart.com", "www.quantstart.com"]
   - name: "QuantInsti: Algorithmic Trading Blog"
     url: "https://blog.quantinsti.com/"
     domains: ["quantinsti.com", "www.quantinsti.com", "blog.quantinsti.com"]
