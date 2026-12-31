@@ -6,6 +6,54 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F36. Historical POC stack (P18.7): 0 of 18 pass; older POCs show no continuation, and range volume does not rank them
+
+*(2026-12-31, the owner's amendment to P18.2. Declared in RESEARCH_BACKLOG B19 before computing. `poc_stack.py --run`; rows H11a, H11b and H12 in `poc_tests`, beside F31's H8-H10, which are unchanged; events in `poc_stack_events`.)*
+
+**What was tested.**
+- **Data:** 15m BTC-USD and ETH-USD, 2025-01-01 to 2026-12-29.
+- **Level set:** the POCs of the last 12 completed, non-overlapping consolidations under B16's range rule. A level enters the set only after its completion bar.
+- **Event:** the first touch within 0.15 ATR of a stored POC after price was at least 1 ATR away. One event per bar, for the nearest POC.
+- **Tags:** the POC's age and its rank in the set by range volume.
+- **Touches:** BTC 5,861 (4,660 on POCs older than 96 bars); ETH 5,482 (4,437 older).
+  - The median age was about 450-480 bars, close to five days.
+- **Measure:** outcomes are the excess over the signed drift.
+- **Pass bar:** p < 0.05 / 390, counting the whole family.
+
+**Result.** 0 of 18 pass.
+- **H11a (older POC retests continue):**
+  - BTC is +0.3 / +3.0 / +1.4 bp at +4 / +8 / +16 bars. The best p is 0.015 (+8), about 120 times the bar.
+  - ETH has the wrong sign at every horizon (-1.9 / -3.9 / -9.3 bp).
+- **H11b (older vs latest, two-sided):** no difference (p 0.16-0.996). Since H11a fails, the owner's H11 does not hold. Older and latest POCs alike are followed by about the drift.
+- **H12 (high-volume > low-volume POCs):** the best p is 0.046 (ETH +16), about 360 times the bar, and it is not consistent across horizons.
+
+**What it means.** A stack of past POCs gives a touch almost every few hours, and a touch is followed by about what any bar earns. Neither the age of the level nor its range volume sorts the touches into better and worse. This repeats F31 and F32 for single POCs.
+
+**Consequence.**
+- No proposal is earned.
+- The VWAP/POC family closes at 390 tests with no pass. Reopening it needs a written case and a new registration, with all 390 counted.
+
+| hyp | pair | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H11a | BTC | 4 | 3087 | – | +0.28 | – | +0.323 | 0.373 | fail |
+| H11a | BTC | 8 | 2180 | – | +3.03 | – | +2.161 | 0.0154 | fail |
+| H11a | BTC | 16 | 1429 | – | +1.41 | – | +0.592 | 0.277 | fail |
+| H11a | ETH | 4 | 3051 | – | -1.87 | – | -1.412 | 0.921 | fail |
+| H11a | ETH | 8 | 2207 | – | -3.91 | – | -1.862 | 0.969 | fail |
+| H11a | ETH | 16 | 1479 | – | -9.25 | – | -2.655 | 0.996 | fail |
+| H11b | BTC | 4 | 3087 | 987 | +0.28 | +2.79 | -1.405 | 0.16 | fail |
+| H11b | BTC | 8 | 2180 | 730 | +3.03 | +3.02 | +0.005 | 0.996 | fail |
+| H11b | BTC | 16 | 1429 | 513 | +1.41 | +4.98 | -0.729 | 0.467 | fail |
+| H11b | ETH | 4 | 3051 | 896 | -1.87 | -0.08 | -0.633 | 0.527 | fail |
+| H11b | ETH | 8 | 2207 | 708 | -3.91 | +1.29 | -1.121 | 0.263 | fail |
+| H11b | ETH | 16 | 1479 | 491 | -9.25 | -8.77 | -0.063 | 0.95 | fail |
+| H12 | BTC | 4 | 2245 | 1780 | +0.52 | -0.09 | +0.404 | 0.343 | fail |
+| H12 | BTC | 8 | 1640 | 1246 | +2.68 | +1.24 | +0.571 | 0.284 | fail |
+| H12 | BTC | 16 | 1082 | 835 | +3.12 | -2.42 | +1.288 | 0.0989 | fail |
+| H12 | ETH | 4 | 2203 | 1650 | -1.38 | -1.11 | -0.117 | 0.546 | fail |
+| H12 | ETH | 8 | 1638 | 1197 | -2.71 | -3.46 | +0.194 | 0.423 | fail |
+| H12 | ETH | 16 | 1102 | 803 | -3.15 | -14.00 | +1.688 | 0.0458 | fail |
+
 ## F35. S&P 100 breadth gauge (P7.12): its standalone record, and what it changes in the crash composite
 
 *(2026-12-31, the owner's P7.12 spec; dashboard context, not a test and not a trading rule. `crash_risk.py`, table `breadth_sp100`, refreshed by the daily market-context job. It replaces the proposed death-cross gauge, which was never built.)*
@@ -846,6 +894,8 @@ pinned windows on each candidate (P2.1).
 | H10 | QQQ | 16 | 45 | 1 | +3.38 | -16.84 | – | – | n/a |
 
 ## F31. POC retest after a consolidation breakout (P18.5, the owner's second anchor): 0 of 18 pass; H8 fails on both pairs, and the retests do worse than the breakout itself
+
+*(The family's later rows: F32, the same study on Nasdaq; F36, the historical POC stack, whose H11a, H11b and H12 sit in `poc_tests` beside the rows below.)*
 
 *(2026-12-31, the owner's amendment to P18.2. Declared in RESEARCH_BACKLOG B16 before computing. `poc_events.py --run`; tables `poc_events` and `poc_tests`.)*
 

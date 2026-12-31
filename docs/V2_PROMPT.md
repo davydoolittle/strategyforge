@@ -922,7 +922,7 @@ list rule.
   - H8-H10, 18 tests, Bonferroni over 318. FINDINGS F31.
   - If H8 passes on both pairs, P18.3 uses the POC anchor only.
 - [x] *(2026-12-31: 0 of 54 pass; QQQ's H8 fails; the family closes at 372 tests. FINDINGS F32.)* **P18.6 POC on Nasdaq** (owner's request after F31, declared in RESEARCH_BACKLOG B17 before computing): the B16 rules on B14's 5m SIP bars, with ranges and setups inside one session. 54 tests, Bonferroni over 372. FINDINGS F32.
-- [ ] **P18.7 Historical POC stack** (owner's amendment after F32, declared in RESEARCH_BACKLOG B19 before computing):
+- [x] *(2026-12-31: 0 of 18 pass; the family closes at 390 tests. FINDINGS F36.)* **P18.7 Historical POC stack** (owner's amendment after F32, declared in RESEARCH_BACKLOG B19 before computing):
   - The POCs of the last 12 completed consolidations form a level set on 15m BTC and ETH. An event is the first touch after price was at least 1 ATR away.
   - H11a, H11b and H12: 18 tests, Bonferroni over 390. FINDINGS F36.
 - [x] *(2026-12-31: gate not met. H1 failed in F28-F30 and the POC anchor's H8 failed in F31-F32, so `vwap_bounce.py` is not built and no budget is spent.)* **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
