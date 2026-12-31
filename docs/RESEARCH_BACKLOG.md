@@ -36,7 +36,7 @@ closed family's trials keep counting.
 | B22 | B19's POC stack on SOL-USD and XRP-USD, 1h (below) | done 2026-12-31 (F39): 0 of 18 pass; family closed at 552 tests | Owner's request after F38. Reopens the family (closed at 534). Bonferroni over 552. |
 | B23 | B19's POC stack on BTC-USD and ETH-USD, 1h (below) | done 2026-12-31 (F40): 0 of 18 pass; family closed at 570 tests | Owner's request after F39. Reopens the family (closed at 552). Bonferroni over 570. Same pairs as F36 at 15m: a longer history at a coarser bar, not independent evidence. |
 | B18 | Liquidity-sweep reversal (Phase 19, owner's spec; below): P19.0 diagnostic on #3214 / #4027 stop-outs, then P19.1 ledger and P19.2 gate | done 2026-12-31: P19.0 (F33); P19.1 0 of 590 pass, gate not met (F34); Phase 19 closed | The P19.0 variant is 1 trial per strategy family. P19.1's test count and Bonferroni are fixed here before it computes. |
-| B25 | Nasdaq-100 opening range breakout with first-candle direction and volume filter | parked 2026-12-31 by the owner; registration written as V2_PROMPT 8q (Phase 21), awaiting approval. Not approved, not queued. | Scout grade: Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits. Duplicate of: none. Data on hand: partly. |
+| B25 | Nasdaq-100 opening range breakout with first-candle direction and volume filter | registered (V2_PROMPT 8q, Phase 21), approved as written 2026-12-31; evaluator app/orb_qqq.py built, run by hand once | Scout grade: Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits. Duplicate of: none. Data on hand: partly. |
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 
@@ -525,7 +525,7 @@ Crypto event bars end 2026-12-29 23:59 UTC; the ETFs end at the snapshot's end (
 
 **P19.2 gate:** as in V2_PROMPT 8o.
 
-## B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31, parked; not approved, not queued)
+## B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31; registered as V2_PROMPT 8q, approved 2026-12-31)
 
 **Status:** proposed by the weekly scout (P20.3) on 2026-12-31. Not approved and not queued. Its text is the scout's reading of the source, not a checked claim.
 

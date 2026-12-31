@@ -969,20 +969,21 @@ items:
       - "Finer bars (1-minute or 1-second) for realistic stop fills"
       - "NQ/MNQ futures bars for an exact replication"
       - "Cost and slippage assumptions"
-    status: "parked"
-    status_note: "parked 2026-12-31 by the owner; registration written as V2_PROMPT 8q (Phase 21), awaiting approval. Not approved, not queued."
-    queued_on: null
+    status: "queued"
+    status_note: "registered (V2_PROMPT 8q, Phase 21), approved as written 2026-12-31; evaluator app/orb_qqq.py built, run by hand once"
+    queued_on: "2026-12-31"
     declared_hypotheses: []
     horizons: []
-    instruments: []
-    tests: null
-    family: "opening-range breakout"
+    instruments:
+      - "QQQ"
+    tests: 1
+    family: "opening_range_breakout"
     bonferroni_family_size: 1
     gate: null
     evaluator: null
     result_findings_ref: []
     notes: "Scout grade: Testability high: the rule is nearly complete and a QQQ share version can be approximated on 5m SIP bars from 2016. Credibility of the edge is low: the source itself reports a failed out-of-sample test and concentrated profits. Duplicate of: none. Data on hand: partly."
-    declaration_heading: "B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31, parked; not approved, not queued)"
+    declaration_heading: "B25. Scout proposal: Nasdaq-100 opening range breakout with first-candle direction and volume filter (proposed 2026-12-31; registered as V2_PROMPT 8q, approved 2026-12-31)"
     declaration: |
       **Status:** proposed by the weekly scout (P20.3) on 2026-12-31. Not approved and not queued. Its text is the scout's reading of the source, not a checked claim.
 
