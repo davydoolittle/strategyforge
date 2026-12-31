@@ -64,3 +64,4 @@ they are made.
 | 2026-12-31 | Case for reopening the VWAP/POC family (closed at 534, F38): the owner asked for the POC stack on SOL and XRP 1h. Registered as P18.10 (B22) before computing, with B18's flat-bar window rule. Bonferroni over 552. | RESEARCH_BACKLOG B22 |
 | 2026-12-31 | P18.10 run once as declared (B22): 0 of 18 pass (F39). The VWAP/POC family is closed at 552 tests. | FINDINGS F39 |
 | 2026-12-31 | Case for reopening the VWAP/POC family (closed at 552, F39): the owner asked for the POC stack on BTC and ETH 1h. Registered as P18.11 (B23) before computing, with B22's rules. Bonferroni over 570. Noted as overlapping F36, not independent of it. | RESEARCH_BACKLOG B23 |
+| 2026-12-31 | P18.11 run once as declared (B23): 0 of 18 pass (F40). The VWAP/POC family is closed at 570 tests. | FINDINGS F40 |

@@ -104,6 +104,7 @@ class TestHourly(unittest.TestCase):
         import vwap_events as V
         self.assertAlmostEqual(Q.ALPHA, 0.05 / 552)
         self.assertEqual(Q.PAIRS, ("SOL-USD", "XRP-USD"))
+        self.assertEqual(Q.REGS["P18.11"], (("BTC-USD", "ETH-USD"), 570, "_btceth"))
         with Q.hourly_bars():
             self.assertEqual(V.BAR, 3600)
         self.assertEqual(V.BAR, 900)

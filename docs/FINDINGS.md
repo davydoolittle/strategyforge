@@ -6,6 +6,51 @@ pinned windows on each candidate (P2.1).
 
 ---
 
+## F40. Historical POC stack on BTC and ETH 1h (P18.11): 0 of 18 pass; older POCs come out slightly negative
+
+*(2026-12-31, the owner's request after F39. Declared in RESEARCH_BACKLOG B23 before computing. `poc_stack_1h.py --run --reg P18.11`; tables `poc_tests_1h_stack_btceth` and `poc_stack_events_1h_btceth`.)*
+
+**What was tested.**
+- **Rules:** B19's POC-stack rules on 1h bars.
+- **Window:** BTC-USD and ETH-USD from their first stored bar (2021-05-05) to 2026-12-29. Neither has flat bars.
+- **Touches:** BTC 3,453, ETH 2,831.
+- **Not independent of F36:** 2025-2026 is the same price history as F36's 15m study, at a coarser bar.
+- **Pass bar:** p < 0.05 / 570, counting the whole family.
+
+**Result.** 0 of 18 pass.
+- **H11a (older POCs continue):** 6 of 6 rows are negative.
+  - BTC: -3.1 / -7.0 / -4.9 bp at +4 / +8 / +16 bars.
+  - ETH: -6.5 / -11.2 / -3.0 bp.
+- **Smallest p:** ETH-USD H12 at +4 bars, p 0.059. That is about 669 times the bar, and the same row at +16 has the wrong sign.
+- **H11b:** nothing near the bar.
+
+**What it means.** At 1h over 5.6 years, a touch of a past POC on BTC or ETH is followed by slightly less than the drift, not more. This matches F31's crypto pattern: returns to a POC tend to precede failure, not continuation.
+
+**Consequence.**
+- No proposal is earned.
+- The VWAP/POC family closes at 570 tests with no pass. Reopening it needs a written case and a new registration, with all 570 counted.
+
+| hyp | pair | h | n1 | n2 | mean1 (bp) | mean2 (bp) | statistic | p | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| H11a | BTC | 4 | 1881 | – | -3.10 | – | -1.148 | 0.875 | fail |
+| H11a | BTC | 8 | 1389 | – | -7.02 | – | -1.588 | 0.944 | fail |
+| H11a | BTC | 16 | 944 | – | -4.91 | – | -0.654 | 0.743 | fail |
+| H11a | ETH | 4 | 1633 | – | -6.53 | – | -1.712 | 0.956 | fail |
+| H11a | ETH | 8 | 1224 | – | -11.15 | – | -1.815 | 0.965 | fail |
+| H11a | ETH | 16 | 869 | – | -2.95 | – | -0.289 | 0.614 | fail |
+| H11b | BTC | 4 | 1881 | 685 | -3.10 | -4.05 | +0.190 | 0.849 | fail |
+| H11b | BTC | 8 | 1389 | 535 | -7.02 | +2.05 | -1.150 | 0.251 | fail |
+| H11b | BTC | 16 | 944 | 388 | -4.91 | -3.27 | -0.131 | 0.895 | fail |
+| H11b | ETH | 4 | 1633 | 672 | -6.53 | -2.72 | -0.522 | 0.602 | fail |
+| H11b | ETH | 8 | 1224 | 540 | -11.15 | -9.01 | -0.191 | 0.848 | fail |
+| H11b | ETH | 16 | 869 | 396 | -2.95 | -5.43 | +0.133 | 0.894 | fail |
+| H12 | BTC | 4 | 1341 | 1103 | -3.57 | -3.44 | -0.029 | 0.512 | fail |
+| H12 | BTC | 8 | 998 | 822 | -5.27 | -3.92 | -0.176 | 0.57 | fail |
+| H12 | BTC | 16 | 685 | 574 | -1.80 | -8.88 | +0.568 | 0.285 | fail |
+| H12 | ETH | 4 | 1271 | 879 | -2.28 | -12.31 | +1.566 | 0.0587 | fail |
+| H12 | ETH | 8 | 987 | 649 | -7.53 | -16.65 | +0.867 | 0.193 | fail |
+| H12 | ETH | 16 | 716 | 455 | -13.01 | -0.52 | -0.711 | 0.761 | fail |
+
 ## F39. Historical POC stack on SOL and XRP 1h (P18.10): 0 of 18 pass
 
 *(2026-12-31, the owner's request after F38. Declared in RESEARCH_BACKLOG B22 before computing. `poc_stack_1h.py --run`; tables `poc_tests_1h_stack` and `poc_stack_events_1h`.)*
