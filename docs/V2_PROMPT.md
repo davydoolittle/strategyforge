@@ -1073,6 +1073,120 @@ Those stay human-queued actions under declared budgets.
   - the footer "The runner tests declared hypotheses; it never searches parameters or edits strategies."
 - [x] *(2026-12-31: four rows added to §9's declined directions; the hypothesis-generation row notes the scout's exception.)* **P20.5 Declined directions** added to §9.
 
+## 8q. Phase 21 — QQQ opening-range breakout: registration (B25)  (written 2026-12-31 for approval; not approved)
+
+Why: B25, kept as parked by the owner from the 2026-12-31 scout run (QuantConnect
+forum, Ludwig J Marx: an opening-range breakout on Nasdaq-100 futures,
+pre-registered, which **failed its own out-of-sample test**: 2015-2019 on NQ,
+Sharpe -0.33). This is one test of one rule on QQQ shares. It asks whether the
+author's development-period result (2020-2026, Sharpe 0.63) shows up on the
+cash ETF over our whole 5-minute window, including the years where theirs
+failed. **No return from this rule has been computed by anyone in this repo.**
+The coverage check below counted bars only.
+
+**What this is not:** a family search. The source counted 51 variants; this
+tests one, written below before any run, and none of its numbers is tuned.
+Nothing here feeds strategies, candidates, the optimizer, lineage, paper, the
+bridge or the playbox. The playbox's nasdaq5m group is separate and quarantined.
+
+### The rule, fixed here
+
+**Data.** QQQ, stocks.db `eq_bars_5m` (Alpaca SIP, split-adjusted, regular
+hours), sessions 2016-01-04 to 2026-12-29, B14's fixed window. Bars appended
+later by the daily top-up are not used. The run records a hash of the rows it
+read. Times are New York; "the hh:mm bar" is the bar that opens at hh:mm.
+
+**Per session:**
+
+1. **Direction:** the 09:30 bar's close above its open means long only that
+   day; below means short only; equal means no trade.
+2. **Volume filter:** trade only if the 09:30 bar's volume is at least the mean
+   09:30-bar volume of the previous 14 sessions. *Deviation from the source,
+   which used the 09:31-09:34 one-minute bars: we hold 5-minute bars, so the
+   whole first five minutes is used.* The first 14 sessions of the window do not
+   trade.
+3. **Levels:** H and L are the 09:30 bar's high and low. Long: a buy stop at H.
+   Short: a sell stop at L. The order is live from the 09:35 bar through the
+   11:25 bar (valid to 11:30) and is cancelled if unfilled. At most one trade a
+   day, with no re-entry.
+4. **Entry fill:** on the first live bar whose high reaches H (long) or whose
+   low reaches L (short), at H or L. If the bar opens beyond the level, the fill
+   is at the open.
+5. **Stop:** at the opposite side of the range (L for a long, H for a short).
+   It fills at the level, or at the open if a bar opens beyond it. **Same-bar
+   rule (worst case):** if the entry bar also reaches the stop, the trade is
+   stopped on that bar.
+6. **Exit:** if still open, at the open of the 15:55 bar. There is no target,
+   and nothing is held overnight.
+7. **Sizing:** risk 1 % of equity, i.e. quantity x |entry - stop| = 1 % of the
+   session's opening equity. Notional is capped at 4x equity (the source's cap,
+   which is also Reg-T day-trading buying power). Equity compounds day to day.
+8. **Costs:** stop-order fills (the entry, and the stop if hit) cost 2 bp each.
+   The 15:55 exit costs 1 bp, QQQ's `instruments` row (2 bp spread x 0.5).
+   Stop fills are charged double because a stop buys into a move.
+9. **No trade:** on NYSE early-close days (13:00 closes, listed in the
+   evaluator and its tests). The table keeps bars by clock time, so bars after
+   an early close are post-close trading and are never used. Also no trade on
+   any session missing its 09:30 or 15:55 bar (the count is reported).
+
+**Series:** the net daily return on equity for every session in the window,
+with 0 on sessions without a trade.
+
+### Pass
+
+**Both conditions are required:**
+
+1. **PSR vs 0 >= 0.95** on the full-window daily series, net of the costs above.
+2. **Mean daily return > 0 in 2016-2019.** Reason, written here before any run:
+   2020-2026 is the author's development sample, where the rule was chosen, so
+   a full-window pass carried by those years alone would be the author's
+   in-sample fit. 2016-2019 overlaps the author's failed holdout and is the only
+   part of our window that is not their tuning period.
+
+Fewer than 300 trades over the window means **not testable**, which is a
+written result, not a fail or a pass.
+
+**N = 1:** trial 1 of a new family, opening-range breakout. No earlier test in
+this repo used opening-range rules. The squeeze family (F11) is volatility
+contraction on 1h crypto, a different family, and the playbox's trials are not
+in any family's count (8m). The bar is therefore 0.95, with nothing to correct
+for.
+
+**Information only, never part of the verdict:**
+- each half's PSR (2016-2019, 2020-2026);
+- doubled costs;
+- longs only and shorts only;
+- PSR of excess returns vs holding QQQ;
+- the share of profit from the 10 best trades (the source: 66 %);
+- the median trade in R.
+
+### Coverage at registration (2026-12-31, bars counted, no returns)
+
+| | count |
+|---|---|
+| sessions in the window | 2,763 |
+| with a 09:30 bar | 2,763 |
+| with the 11:25 bar | 2,763 |
+| with a 15:55 bar | 2,760 (the 3 without are early-close days) |
+| 09:30 bars with zero volume | 0 |
+
+No data is needed: everything is in stocks.db now.
+
+### What follows
+
+- **A pass:** not a trading rule. It earns at most a separate forward-only
+  registration (N = 1) on bars after 2026-12-29, approved before it starts. No
+  message may quote the result as a reason to trade.
+- **A fail or not testable:** written up as a FINDINGS entry. The
+  opening-range family closes at 1 test, and any variant (another range length,
+  volume rule, exit time, instrument or the futures) is a new registration that
+  counts against it.
+- **Either way:** no re-tuning, and the run is never repeated.
+
+- [ ] **P21.0 Approval.** The owner approves 8q as written, or changes it before any run.
+- [ ] **P21.1 Evaluator.** `app/orb_qqq.py`, with tests on hand-built sessions with known answers: direction and the equal case, the 14-session volume mean and the first 14 sessions, the 11:25 cut-off, gap fills at entry and stop, the same-bar worst case, the 15:55 exit, early-close and missing-bar skips, sizing with the 4x cap, costs, the 300-trade rule, and the two-condition verdict.
+- [ ] **P21.2 The test.** Commit the code, run once, write FINDINGS F41, then stop and report.
+
 ## 9. Not in scope (and why)
 
 | APEX section | status | reason |

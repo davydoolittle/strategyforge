@@ -970,14 +970,14 @@ items:
       - "NQ/MNQ futures bars for an exact replication"
       - "Cost and slippage assumptions"
     status: "parked"
-    status_note: "parked 2026-12-31 by the owner (scout proposal kept; the source's own out-of-sample test failed, and our 2016-on QQQ 5m bars overlap both its test and tuning periods). Not approved, not queued."
+    status_note: "parked 2026-12-31 by the owner; registration written as V2_PROMPT 8q (Phase 21), awaiting approval. Not approved, not queued."
     queued_on: null
     declared_hypotheses: []
     horizons: []
     instruments: []
     tests: null
-    family: null
-    bonferroni_family_size: null
+    family: "opening-range breakout"
+    bonferroni_family_size: 1
     gate: null
     evaluator: null
     result_findings_ref: []
