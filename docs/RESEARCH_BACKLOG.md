@@ -27,6 +27,7 @@ closed family's trials keep counting.
 | B14 | VWAP study on Nasdaq: QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN on 5m SIP bars, both event sets (below) | done 2026-12-30 (F30): 0 of 216 pass; family closed at 300 VWAP tests | Third look at the VWAP idea: Bonferroni over all 300 VWAP tests. The five stocks are today's largest, so they are survivor-biased. |
 | B15 | Crypto cross-sectional momentum (from a Simple Trader reel, Jan 2023 screener example). Hypothesis: among liquid Coinbase USD pairs, the top decile by 1-month return outperforms the universe over the next 1-4 weeks (Liu & Tsyvinski). Optional filter, tested second: entry only on a retest of the broken 20-day high within 1.5%. | queued | Needs: daily bars for all Coinbase USD pairs, delisted ones included (survivorship risk; whether the products API exposes delisted status is still to be checked and noted here), a $ volume floor, a weekly-rebalance paper basket and a declared budget. Not to be built as a discretionary "horizontal line" strategy. The reel's 10%-risk sizing and affiliate funnel are recorded as the reason the source is not treated as evidence. |
 | B16 | Volume-profile POC retest after a consolidation breakout on 15m BTC-USD and ETH-USD (owner's P10.2 amendment, below) | done 2026-12-31 (F31): 0 of 18 pass, gate not met; family closed at 318 tests | Reopens the VWAP family (closed at 300 tests, F30) with a second anchor. Bonferroni over 318. If H8 passes, the P18.3 family uses the POC anchor only. |
+| B17 | B16's POC-retest study on Nasdaq 5m SIP bars (QQQ, AAPL, GOOGL, MSFT, NVDA, AMZN; below) | registered 2026-12-31 (V2_PROMPT 8n, P18.6), run once | Owner's request after F31. Bonferroni over 372 (318 prior + 54). The stocks are survivor-biased, as in B14. |
 
 ## B12. VWAP event study: hypothesis list (declared 2026-12-30, before any data was fetched or computed)
 
@@ -198,6 +199,30 @@ New breakouts are looked for only when no setup is active.
 - H9 and H10 inform the design only. They cannot open the gate.
 
 **Reporting.** FINDINGS F31, whatever it shows. Tables `poc_events` and `poc_tests` in forge.db.
+
+## B17. POC-retest event study on Nasdaq: declared 2026-12-31, before computing
+
+The owner asked for B16 on the Nasdaq bars after F31.
+
+**Data:** B14's bars as stored:
+- stocks.db `eq_bars_5m` for QQQ, AAPL, GOOGL, MSFT, NVDA and AMZN;
+- 5-minute SIP bars, regular hours, split-adjusted;
+- event bars from 2016-01-04 to 2026-12-29.
+
+**Rules:** B16 unchanged, in bars, with these session rules (my reading, declared now):
+- **Ranges** never span the overnight gap, because windows already break at a missing bar. The range for a breakout must end in the breakout's own session.
+- **Setups** end at the session close. Nothing carries overnight.
+- **ATR(14) and ADX(14)** run continuously across sessions, as ATR did in B14.
+- **Outcomes** that would run past the close are dropped (the missing-bar rule).
+
+**Tests:** H8-H10 x 3 horizons x 6 symbols = 54.
+- H9 compares against the symbol's B14 "all" VWAP events, de-clustered by h.
+
+**Pass bar:** Bonferroni over the whole family, 318 + 54 = 372: p < 0.05 / 372 = 0.000134. H8 and H10 must also have the stated sign; H9 is two-sided.
+
+**Gate:** as in B14. If QQQ's H8 passes, and at least 3 of the 5 stocks show H8 with the same sign, that earns a written registration proposal. It does not earn a build.
+
+**Reporting:** FINDINGS F32, whatever it shows. Table `poc_tests_nasdaq` in forge.db.
 
 ## B8. Calendar-effects study: hypothesis list (declared 2026-11-27, before any run)
 

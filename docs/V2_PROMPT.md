@@ -915,6 +915,7 @@ list rule.
   - A fixed-range volume profile over the latest mechanical consolidation; the first return to its POC after a held breakout.
   - H8-H10, 18 tests, Bonferroni over 318. FINDINGS F31.
   - If H8 passes on both pairs, P18.3 uses the POC anchor only.
+- [ ] **P18.6 POC on Nasdaq** (owner's request after F31, declared in RESEARCH_BACKLOG B17 before computing): the B16 rules on B14's 5m SIP bars, with ranges and setups inside one session. 54 tests, Bonferroni over 372. FINDINGS F32.
 - [ ] **P18.3 Gate.** Only if H1 passes Bonferroni on both pairs at one or more horizons:
   - Build `app/strategies/vwap_bounce.py`, at most 6 parameters: trend_bars, band_touch_atr, confirm (rejection-candle close or reclaim), stop (ATR buffer beyond VWAP), rr_ratio, use_shorts. Add a US-session filter only if H6 held.
   - Declared budget: 100 trials per pair at 15m, seed 10101.
