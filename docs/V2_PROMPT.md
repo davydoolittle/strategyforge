@@ -1011,7 +1011,7 @@ Those stay human-queued actions under declared budgets.
   - the last 10 FINDINGS one-liners;
   - gate_passed items highlighted as awaiting a human decision;
   - the footer "The runner tests declared hypotheses; it never searches parameters or edits strategies."
-- [ ] **P20.5 Declined directions** added to §9.
+- [x] *(2026-12-31: four rows added to §9's declined directions; the hypothesis-generation row notes the scout's exception.)* **P20.5 Declined directions** added to §9.
 
 ## 9. Not in scope (and why)
 
@@ -1039,7 +1039,7 @@ Proposed and declined; reopening one needs a written case in DECISION_LOG first.
 | direction | reason |
 |---|---|
 | Descendants derived from autopsies of winning candidates | Uncountable selection bias: every look at a winner is an untracked trial. Forward tests are pre-registered instead (F13). |
-| An autonomous hypothesis-generation service | Forking paths: hypotheses generated after looking at data cannot be counted honestly; and it adds API cost for no new observations. |
+| An autonomous hypothesis-generation service | Forking paths: hypotheses generated after looking at data cannot be counted honestly; and it adds API cost for no new observations. *(2026-12-31: one narrow exception, P20.3's scout. It reads only declared outside sources, never this repo's data or results, can only set status proposed, and is capped at $2 a run; see DECISION_LOG.)* |
 | Sentiment or narrative engines, social-media sources | Not licensed or not scrapeable within terms, and they add no independent observations to any test here. |
 | A DCF / valuation-signal module as a strategy input | No evidence in scope; valuation is display only (P9.4 tracker). F23's value factor failed. |
 | Multi-agent personas (bull, bear, analyst roles) | The adversary is the red team; personas add opinions, not tests. |
@@ -1049,6 +1049,10 @@ Proposed and declined; reopening one needs a written case in DECISION_LOG first.
 | Sweep entries below 15m (Phase 19) | No data: the free feeds give 15m crypto (P18.1) and 5m equity SIP history, and nothing finer is archived. |
 | Discretionary level selection (Phase 19) | Levels picked by eye cannot be pre-registered. Every level in P19.1 is a fixed prior-N extreme. |
 | A 15-variant VWAP lab, or optimised "quality scores" for bounces (Phase 18) | Every variant and every weight tried is a trial that cannot be counted honestly. |
+| Autonomous parameter search (Phase 20) | Every setting tried is a trial in its family's count and raises the A2 ceiling. Searches run only as human-queued optimizer runs under a declared budget (`optimizer.DECLARED_BUDGETS`). |
+| Automatic "tweak-to-improve" loops on passing candidates (Phase 20) | F13: any change to a candidate is a new candidate, with its own trial count and, for a forward test, a new registration. A loop that edits what passed turns one honest test into an uncounted search. |
+| Multi-test-per-day research schedules (Phase 20) | Trials that are run faster than they are counted raise the A2 ceiling and the family's Bonferroni bar without being seen. The runner takes at most one item a night, and every test it runs is in `research_trials`. |
+| Scouting from social video or signal vendors (Phase 20) | No stated rule to pre-register, no sample, and a sales motive. The scout's sources are declared in `docs/scout_sources.yaml`, with social, video, chat and signal sites on a blocked list. |
 | An ML bounce classifier (Phase 18) | No observations to train on until the B12 ledger exists; if one is ever proposed, it is a registration of its own with a held-out period. |
 
 ---
